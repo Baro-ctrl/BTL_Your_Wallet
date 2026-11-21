@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app/app_router.dart';
 import '../services/theme_controller.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../services/local_notification_service.dart';
 
 // ==========================================
 // PROFILE SCREEN
@@ -66,8 +67,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
 
     try {
-      final prefs = await SharedPreferences.getInstance();
+      if (value) {
+        final permissionGranted =
+            await LocalNotificationService.requestPermission();
+        if (!permissionGranted) {
+          if (!mounted) return;
+          setState(() {
+            _dailyReminder = false;
+          });
+          _showMessage('Bạn chưa cấp quyền gửi thông báo.');
+          return;
+        }
+        await LocalNotificationService.scheduleDailyReminder(
+          hour: 20,
+          minute: 0,
+        );
+      } else {
+        await LocalNotificationService.cancelDailyReminder();
+      }
 
+      final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('daily_reminder', value);
     } catch (error) {
       if (!mounted) return;

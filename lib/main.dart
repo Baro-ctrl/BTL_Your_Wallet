@@ -7,6 +7,7 @@ import 'app/app_router.dart';
 import 'firebase_options.dart';
 import 'providers/expense_provider.dart';
 import 'providers/transaction_provider.dart';
+import 'services/local_notification_service.dart';
 import 'services/theme_controller.dart';
 import 'theme/your_wallet_themes.dart';
 
@@ -17,6 +18,11 @@ Future<void> main() async {
     final firebaseApp = await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    try {
+      await LocalNotificationService.initialize();
+    } catch (error) {
+      debugPrint('[LOCAL_NOTIFICATIONS] Khởi tạo thất bại: $error');
+    }
 
     if (kDebugMode) {
       debugPrint('[FIREBASE] Project: ${firebaseApp.options.projectId}');

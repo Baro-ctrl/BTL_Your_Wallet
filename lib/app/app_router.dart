@@ -23,6 +23,7 @@ import '../screens/add_expense_screen.dart';
 import '../screens/notification_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/edit_profile_screen.dart';
+import '../screens/month_summary_screen.dart';
 
 // Finance
 import '../screens/wallets_screen.dart';
@@ -43,7 +44,6 @@ class AuthRouterNotifier extends ChangeNotifier {
   AuthRouterNotifier() {
     _subscription = FirebaseAuth.instance.authStateChanges().listen((user) {
       debugPrint('[ROUTER] Auth UID: ${user?.uid}');
-
       notifyListeners();
     });
   }
@@ -92,7 +92,7 @@ class AppRouter {
   static const String calendar = '/calendar';
   static const String statistic = '/statistic';
   static const String transactions = '/transactions';
-
+  static const String monthSummary = '/month-summary';
   static const String transactionDetail = '/transaction-detail/:id';
 
   static String transactionDetailPath(String id) {
@@ -271,7 +271,13 @@ class AppRouter {
       // Budget
       GoRoute(
         path: setBudget,
-        builder: (context, state) => const SetBudgetScreen(),
+        builder: (context, state) {
+          final extra = state.extra;
+
+          return SetBudgetScreen(
+            initialMonth: extra is DateTime ? extra : null,
+          );
+        },
       ),
 
       // Calendar
@@ -300,6 +306,10 @@ class AppRouter {
 
           return TransactionDetailScreen(transactionId: id);
         },
+      ),
+      GoRoute(
+        path: monthSummary,
+        builder: (context, state) => const MonthSummaryScreen(),
       ),
     ],
 
