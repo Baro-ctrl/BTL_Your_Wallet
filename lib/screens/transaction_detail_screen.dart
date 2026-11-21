@@ -1,12 +1,21 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 
 import '../app/app_router.dart';
+import '../providers/transaction_provider.dart';
+import '../services/moment_image_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/finance_ui.dart';
+import '../widgets/moment_image.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   final String transactionId;
@@ -20,6 +29,7 @@ class TransactionDetailScreen extends StatefulWidget {
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final MomentImageService _momentImages = MomentImageService();
 
   bool _busy = false;
 
@@ -132,6 +142,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   Future<void> _editTransaction(Map<String, dynamic> original) async {
     if (_busy || _uid == null) return;
 
+    String? uploadedImageUrl;
+    var transactionSaved = false;
+
     setState(() {
       _busy = true;
     });
@@ -171,12 +184,43 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
       if (!mounted || changed == null) return;
 
+      final oldImagePath = original['imagePath']?.toString();
+      var newImagePath = changed['imagePath']?.toString();
+
+      if (newImagePath != null &&
+          !MomentImageService.isRemoteUrl(newImagePath)) {
+        uploadedImageUrl = await _momentImages.upload(
+          userId: _uid!,
+          transactionId: widget.transactionId,
+          localPath: newImagePath,
+        );
+        newImagePath = uploadedImageUrl;
+        changed['imagePath'] = newImagePath;
+      }
+
       await _saveEditedTransaction(changed);
+      transactionSaved = true;
+
+      try {
+        await _momentImages.deleteIfReplaced(
+          oldImageUrl: oldImagePath,
+          newImageUrl: newImagePath,
+        );
+      } on FirebaseException catch (error) {
+        _showMessage(
+          'Đã lưu giao dịch nhưng chưa xóa được ảnh cũ: '
+          '${error.message ?? error.code}',
+        );
+      } catch (error) {
+        _showMessage('Đã lưu giao dịch nhưng chưa xóa được ảnh cũ: $error');
+      }
 
       _showMessage('Đã cập nhật giao dịch và số dư ví.');
     } on FirebaseException catch (error) {
+      if (!transactionSaved) await _cleanupUploadedImage(uploadedImageUrl);
       _showMessage('Lỗi Firebase: ${error.message ?? error.code}');
     } catch (error) {
+      if (!transactionSaved) await _cleanupUploadedImage(uploadedImageUrl);
       _showMessage('Không thể chỉnh sửa: $error');
     } finally {
       if (mounted) {
@@ -187,101 +231,32 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
   }
 
+  Future<void> _cleanupUploadedImage(String? imageUrl) async {
+    try {
+      await _momentImages.deleteImage(imageUrl);
+    } on FirebaseException catch (error) {
+      _showMessage(
+        'Không thể xóa ảnh tải lên chưa được lưu: '
+        '${error.message ?? error.code}',
+      );
+    }
+  }
+
   // ==========================================
   // 2. LƯU CHỈNH SỬA VÀ CẬP NHẬT SỐ DƯ
   // ==========================================
 
   Future<void> _saveEditedTransaction(Map<String, dynamic> changed) async {
-    final transactionRef = _transactionRef;
-
-    if (transactionRef == null) {
+    final uid = _uid;
+    if (uid == null) {
       throw StateError('Bạn chưa đăng nhập.');
     }
 
-    await _db.runTransaction((tx) async {
-      // Đọc giao dịch mới nhất trên Firestore.
-      final oldSnapshot = await tx.get(transactionRef);
-
-      if (!oldSnapshot.exists) {
-        throw StateError('Giao dịch không còn tồn tại.');
-      }
-
-      final old = oldSnapshot.data()!;
-
-      if (old['userId'] != _uid) {
-        throw StateError('Giao dịch không hợp lệ.');
-      }
-
-      final oldWalletId = old['walletId']?.toString();
-      final newWalletId = changed['walletId'] as String;
-
-      if (oldWalletId == null || oldWalletId.isEmpty) {
-        throw StateError('Giao dịch cũ không có thông tin ví.');
-      }
-
-      final oldWalletRef = _collection('wallets').doc(oldWalletId);
-
-      final newWalletRef = _collection('wallets').doc(newWalletId);
-
-      // Firestore yêu cầu đọc trước khi ghi.
-      final oldWalletSnapshot = await tx.get(oldWalletRef);
-
-      final newWalletSnapshot = oldWalletId == newWalletId
-          ? oldWalletSnapshot
-          : await tx.get(newWalletRef);
-
-      if (!oldWalletSnapshot.exists || !newWalletSnapshot.exists) {
-        throw StateError('Không tìm thấy ví.');
-      }
-
-      if (oldWalletSnapshot.data()?['userId'] != _uid ||
-          newWalletSnapshot.data()?['userId'] != _uid) {
-        throw StateError('Ví không thuộc tài khoản.');
-      }
-
-      final oldAmount = _amount(old['amount']);
-      final newAmount = changed['amount'] as int;
-
-      if (oldAmount <= 0 || newAmount <= 0) {
-        throw StateError('Số tiền không hợp lệ.');
-      }
-
-      final oldType = old['type'];
-      final newType = changed['type'];
-
-      if ((oldType != 'income' && oldType != 'expense') ||
-          (newType != 'income' && newType != 'expense')) {
-        throw StateError('Loại giao dịch không hợp lệ.');
-      }
-
-      final oldEffect = oldType == 'income' ? oldAmount : -oldAmount;
-
-      final newEffect = newType == 'income' ? newAmount : -newAmount;
-
-      final oldBalance = _amount(oldWalletSnapshot.data()?['balance']);
-
-      if (oldWalletId == newWalletId) {
-        // Cùng ví: hoàn tác giao dịch cũ,
-        // rồi áp dụng giao dịch đã sửa.
-        tx.update(oldWalletRef, {
-          'balance': oldBalance - oldEffect + newEffect,
-        });
-      } else {
-        final newBalance = _amount(newWalletSnapshot.data()?['balance']);
-
-        // Hoàn tác giao dịch ở ví cũ.
-        tx.update(oldWalletRef, {'balance': oldBalance - oldEffect});
-
-        // Áp dụng giao dịch mới ở ví mới.
-        tx.update(newWalletRef, {'balance': newBalance + newEffect});
-      }
-
-      // Giữ nguyên id, userId và createdAt.
-      tx.update(transactionRef, {
-        ...changed,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    });
+    await context.read<TransactionProvider>().updateTransactionWithWalletUpdate(
+      uid,
+      widget.transactionId,
+      changed,
+    );
   }
 
   // ==========================================
@@ -326,61 +301,24 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     });
 
     try {
-      final transactionRef = _transactionRef!;
-
-      await _db.runTransaction((tx) async {
-        final snapshot = await tx.get(transactionRef);
-
-        if (!snapshot.exists) {
-          throw StateError('Giao dịch không còn tồn tại.');
-        }
-
-        final data = snapshot.data()!;
-
-        if (data['userId'] != _uid) {
-          throw StateError('Giao dịch không hợp lệ.');
-        }
-
-        final walletId = data['walletId']?.toString() ?? '';
-
-        if (walletId.isEmpty) {
-          throw StateError('Giao dịch thiếu thông tin ví.');
-        }
-
-        final walletRef = _collection('wallets').doc(walletId);
-
-        final walletSnapshot = await tx.get(walletRef);
-
-        if (!walletSnapshot.exists) {
-          throw StateError('Không tìm thấy ví.');
-        }
-
-        if (walletSnapshot.data()?['userId'] != _uid) {
-          throw StateError('Ví không thuộc tài khoản.');
-        }
-
-        final amount = _amount(data['amount']);
-        final balance = _amount(walletSnapshot.data()?['balance']);
-
-        if (amount <= 0) {
-          throw StateError('Số tiền giao dịch không hợp lệ.');
-        }
-
-        if (data['type'] != 'income' && data['type'] != 'expense') {
-          throw StateError('Loại giao dịch không hợp lệ.');
-        }
-
-        // Thu nhập: xóa thì trừ lại.
-        // Chi tiêu: xóa thì cộng lại.
-        final adjustment = data['type'] == 'income' ? -amount : amount;
-
-        tx.update(walletRef, {'balance': balance + adjustment});
-
-        tx.delete(transactionRef);
-      });
+      final imageUrl = await context
+          .read<TransactionProvider>()
+          .deleteTransactionWithWalletUpdate(_uid!, widget.transactionId);
 
       if (!mounted) return;
 
+      try {
+        await _momentImages.deleteRemote(imageUrl);
+      } on FirebaseException catch (error) {
+        _showMessage(
+          'Đã xóa giao dịch nhưng chưa xóa được ảnh: '
+          '${error.message ?? error.code}',
+        );
+      } catch (error) {
+        _showMessage('Đã xóa giao dịch nhưng chưa xóa được ảnh: $error');
+      }
+
+      if (!mounted) return;
       context.go(AppRouter.home);
     } catch (error) {
       _showMessage('Không thể xóa giao dịch: $error');
@@ -438,7 +376,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           final date = _date(data['date']);
           final category = _categoryName(data);
 
+          final title = data['title']?.toString().trim() ?? '';
           final note = data['note']?.toString().trim() ?? '';
+          final imagePath = data['imagePath']?.toString();
 
           final walletId = data['walletId']?.toString() ?? '';
 
@@ -477,12 +417,40 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      note.isEmpty ? category : note,
+                      title.isNotEmpty
+                          ? title
+                          : note.isNotEmpty
+                          ? note
+                          : category,
                       textAlign: TextAlign.center,
                     ),
                   ],
                 ),
               ),
+
+              if (imagePath != null && imagePath.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child:
+                      MomentImageService.isRemoteUrl(imagePath) ||
+                          File(imagePath).existsSync()
+                      ? SizedBox(
+                          height: 240,
+                          width: double.infinity,
+                          child: MomentImage(imagePath: imagePath),
+                        )
+                      : Container(
+                          height: 100,
+                          alignment: Alignment.center,
+                          color: Theme.of(context).colorScheme.surface,
+                          child: const Text(
+                            'Không tìm thấy ảnh trên thiết bị này.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                ),
+              ],
 
               const SizedBox(height: 18),
 
@@ -493,6 +461,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     _detailRow('Mã giao dịch', widget.transactionId),
                     const Divider(),
                     _detailRow('Danh mục', category),
+                    const Divider(),
+                    _detailRow(
+                      'Tên món / nội dung',
+                      title.isEmpty ? 'Không có' : title,
+                    ),
                     const Divider(),
 
                     FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -572,12 +545,15 @@ class _TransactionEditDialog extends StatefulWidget {
 
 class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   late final TextEditingController _amountController;
+  late final TextEditingController _titleController;
   late final TextEditingController _noteController;
 
   late String _type;
   String? _categoryId;
   String? _walletId;
+  String? _imagePath;
   late DateTime _chosenDate;
+  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -595,6 +571,9 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
           : amount?.toString() ?? '',
     );
 
+    _titleController = TextEditingController(
+      text: original['title']?.toString() ?? '',
+    );
     _noteController = TextEditingController(
       text: original['note']?.toString() ?? '',
     );
@@ -602,6 +581,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     _categoryId = original['categoryId']?.toString();
 
     _walletId = original['walletId']?.toString();
+    _imagePath = original['imagePath']?.toString();
 
     final rawDate = original['date'];
 
@@ -620,6 +600,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   void dispose() {
     // Controller được hủy cùng chính Dialog Widget.
     _amountController.dispose();
+    _titleController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -676,6 +657,60 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     });
   }
 
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_chosenDate),
+      helpText: 'Chọn giờ giao dịch',
+    );
+
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _chosenDate = DateTime(
+        _chosenDate.year,
+        _chosenDate.month,
+        _chosenDate.day,
+        picked.hour,
+        picked.minute,
+      );
+    });
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 70,
+      );
+      if (picked == null || !mounted) return;
+
+      final appDir = await getApplicationDocumentsDirectory();
+      final fileName =
+          '${DateTime.now().microsecondsSinceEpoch}${path.extension(picked.path)}';
+      final saved = await File(picked.path)
+          .copy(path.join(appDir.path, fileName));
+
+      setState(() => _imagePath = saved.path);
+    } catch (error) {
+      if (!mounted) return;
+      if (error is PlatformException &&
+          source == ImageSource.camera &&
+          error.code.toLowerCase().contains('denied')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Chưa có quyền camera. Hãy bật quyền Camera trong Cài đặt ứng dụng.',
+            ),
+          ),
+        );
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Không thể chọn ảnh: $error')));
+    }
+  }
+
   void _submit() {
     final amount = int.tryParse(
       _amountController.text.trim().replaceAll('.', ''),
@@ -716,6 +751,8 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
       'categoryId': _categoryId,
       'categoryName': categoryName,
       'walletId': _walletId,
+      'imagePath': _imagePath,
+      'title': _titleController.text.trim(),
       'note': _noteController.text.trim(),
       'date': Timestamp.fromDate(_chosenDate),
     });
@@ -839,6 +876,18 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
 
               const SizedBox(height: 14),
 
+              TextField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Tên món / nội dung',
+                  prefixIcon: Icon(Icons.receipt_long_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
               // GHI CHÚ
               TextField(
                 controller: _noteController,
@@ -853,6 +902,44 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
 
               const SizedBox(height: 14),
 
+              if (_imagePath != null && File(_imagePath!).existsSync())
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    height: 140,
+                    width: double.infinity,
+                    child: MomentImage(imagePath: _imagePath!),
+                  ),
+                )
+              else
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Chưa có ảnh khoảnh khắc.'),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _pickImage(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Chụp ảnh'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _pickImage(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Chọn ảnh'),
+                  ),
+                  if (_imagePath != null)
+                    TextButton.icon(
+                      onPressed: () => setState(() => _imagePath = null),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Gỡ ảnh'),
+                    ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
               // NGÀY
               SizedBox(
                 width: double.infinity,
@@ -860,6 +947,18 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined),
                   label: Text(_formatDate(_chosenDate)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _pickTime,
+                  icon: const Icon(Icons.access_time),
+                  label: Text(
+                    '${_chosenDate.hour.toString().padLeft(2, '0')}:'
+                    '${_chosenDate.minute.toString().padLeft(2, '0')}',
+                  ),
                 ),
               ),
             ],

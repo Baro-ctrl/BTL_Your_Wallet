@@ -8,11 +8,16 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
+import 'package:provider/provider.dart';
 
 import '../app/app_router.dart';
+import '../models/transaction_model.dart';
 import '../services/auth_service.dart';
+import '../services/moment_image_service.dart';
+import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/moment_image.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   const AddExpenseScreen({super.key});
@@ -23,8 +28,10 @@ class AddExpenseScreen extends StatefulWidget {
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final MomentImageService _momentImages = MomentImageService();
 
   final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _titleController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
   String _type = 'expense';
@@ -55,6 +62,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   void dispose() {
     _amountController.dispose();
+    _titleController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -67,16 +75,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         imageQuality: 70,
       );
 
-      if (pickedFile != null) {
+      if (pickedFile != null && mounted) {
         final appDir = await getApplicationDocumentsDirectory();
         final fileName =
             '${DateTime.now().millisecondsSinceEpoch}${path.extension(pickedFile.path)}';
         final savedImage = await File(pickedFile.path)
             .copy('${appDir.path}/$fileName');
 
+        if (!mounted) return;
         setState(() {
           _imagePath = savedImage.path;
         });
+      }
+    } on PlatformException catch (error) {
+      debugPrint('[ADD_TRANSACTION] Image permission error: $error');
+      if (source == ImageSource.camera &&
+          error.code.toLowerCase().contains('denied')) {
+        _showMessage(
+          'Chưa có quyền camera. Hãy bật quyền Camera trong Cài đặt ứng dụng.',
+        );
+      } else {
+        _showMessage('Không thể chọn ảnh: ${error.message ?? error.code}');
       }
     } catch (e) {
       debugPrint('[ADD_TRANSACTION] Image pick error: $e');
@@ -235,7 +254,35 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
     if (result != null && mounted) {
       setState(() {
-        _selectedDate = result;
+        _selectedDate = DateTime(
+          result.year,
+          result.month,
+          result.day,
+          _selectedDate.hour,
+          _selectedDate.minute,
+        );
+      });
+    }
+  }
+
+  Future<void> _pickTime() async {
+    if (_saving) return;
+
+    final result = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_selectedDate),
+      helpText: 'Chọn giờ giao dịch',
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _selectedDate = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+          result.hour,
+          result.minute,
+        );
       });
     }
   }
@@ -289,58 +336,56 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _saving = true;
     });
 
+    String? uploadedImageUrl;
     try {
       final userRef = _firestore.collection('users').doc(user.uid);
-      final walletRef = userRef.collection('wallets').doc(_selectedWalletId!);
       final transactionRef = userRef.collection('transactions').doc();
 
       final categoryId = _selectedCategoryId!;
       final categoryName = selectedCategory.first['name']?.toString() ?? 'Khác';
       final walletId = _selectedWalletId!;
+      final title = _titleController.text.trim();
       final note = _noteController.text.trim();
-      final delta = _type == 'income' ? amount : -amount;
 
-      await _firestore.runTransaction((transaction) async {
-        final walletSnapshot = await transaction.get(walletRef);
+      if (_imagePath != null) {
+        uploadedImageUrl = await _momentImages.upload(
+          userId: user.uid,
+          transactionId: transactionRef.id,
+          localPath: _imagePath!,
+        );
+      }
 
-        if (!walletSnapshot.exists) {
-          throw StateError('Ví không tồn tại. Vui lòng tải lại dữ liệu.');
-        }
-
-        final walletData = walletSnapshot.data();
-
-        if (walletData == null || walletData['userId'] != user.uid) {
-          throw StateError('Không thể xác minh ví của tài khoản.');
-        }
-
-        final oldBalance = _readAmount(walletData['balance']);
-        final newBalance = oldBalance + delta;
-
-        transaction.set(transactionRef, {
-          'id': transactionRef.id,
-          'userId': user.uid,
-          'type': _type,
-          'amount': amount,
-          'categoryId': categoryId,
-          'categoryName': categoryName,
-          'walletId': walletId,
-          'note': note,
-          'date': Timestamp.fromDate(_selectedDate),
-          'imagePath': _imagePath,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-
-        transaction.update(walletRef, {'balance': newBalance});
-      });
+      if (!mounted) {
+        await _cleanupUploadedImage(uploadedImageUrl);
+        return;
+      }
+      await context.read<TransactionProvider>().addTransactionWithWalletUpdate(
+        TransactionModel(
+          id: transactionRef.id,
+          userId: user.uid,
+          categoryId: categoryId,
+          walletId: walletId,
+          amount: amount,
+          type: _type,
+          categoryName: categoryName,
+          title: title,
+          note: note,
+          date: _selectedDate,
+          imagePath: uploadedImageUrl,
+        ),
+        categoryName: categoryName,
+      );
 
       if (!mounted) return;
 
       _showMessage('Đã lưu giao dịch thành công!');
       context.go(AppRouter.home);
     } on FirebaseException catch (error) {
+      await _cleanupUploadedImage(uploadedImageUrl);
       if (!mounted) return;
       _showMessage('Không lưu được giao dịch: ${error.message ?? error.code}');
     } catch (error) {
+      await _cleanupUploadedImage(uploadedImageUrl);
       _showMessage('Không thể lưu giao dịch: $error');
     } finally {
       if (mounted) {
@@ -348,6 +393,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           _saving = false;
         });
       }
+    }
+  }
+
+  Future<void> _cleanupUploadedImage(String? imageUrl) async {
+    try {
+      await _momentImages.deleteRemote(imageUrl);
+    } on FirebaseException catch (error) {
+      debugPrint('[ADD_TRANSACTION] Image cleanup failed: $error');
+      _showMessage(
+        'Giao dịch chưa được lưu và ảnh tạm chưa xóa được. '
+        'Lỗi: ${error.message ?? error.code}',
+      );
     }
   }
 
@@ -439,6 +496,16 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           ),
           const SizedBox(height: 14),
           TextField(
+            controller: _titleController,
+            enabled: !_saving,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: _inputDecoration(
+              hint: 'Tên món / nội dung',
+              icon: Icons.receipt_long_outlined,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
             controller: _noteController,
             enabled: !_saving,
             maxLines: 2,
@@ -510,22 +577,49 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   },
           ),
           const SizedBox(height: 14),
-          InkWell(
-            onTap: _pickDate,
-            borderRadius: BorderRadius.circular(14),
-            child: InputDecorator(
-              decoration: _inputDecoration(
-                hint: 'Ngày',
-                icon: Icons.calendar_today_outlined,
-              ),
-              child: Text(
-                _formatDate(_selectedDate),
-                style: const TextStyle(
-                  fontSize: 15,
-                  color: AppColors.textPrimary,
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InputDecorator(
+                    decoration: _inputDecoration(
+                      hint: 'Ngày',
+                      icon: Icons.calendar_today_outlined,
+                    ),
+                    child: Text(
+                      _formatDate(_selectedDate),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: _pickTime,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InputDecorator(
+                    decoration: _inputDecoration(
+                      hint: 'Giờ',
+                      icon: Icons.access_time,
+                    ),
+                    child: Text(
+                      '${_selectedDate.hour.toString().padLeft(2, '0')}:'
+                      '${_selectedDate.minute.toString().padLeft(2, '0')}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           const Text(
@@ -594,11 +688,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: Image.file(
-                        File(_imagePath!),
+                      child: SizedBox(
                         height: 160,
                         width: double.infinity,
-                        fit: BoxFit.cover,
+                        child: MomentImage(
+                          imagePath: _imagePath!,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                     Positioned(
@@ -657,6 +753,60 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
   }
 
+  Widget _emptySetupState(BuildContext context) {
+    final missingCategories = _categories.isEmpty;
+    final missingWallets = _wallets.isEmpty;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.account_balance_wallet_outlined,
+              size: 52,
+              color: AppColors.primary,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Chưa thể thêm giao dịch',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              [
+                if (missingCategories) 'Bạn cần có ít nhất một danh mục.',
+                if (missingWallets) 'Bạn cần tạo ít nhất một ví.',
+              ].join('\n'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            if (missingCategories)
+              FilledButton.icon(
+                onPressed: () async {
+                  await context.push(AppRouter.categories);
+                  if (mounted) _loadData();
+                },
+                icon: const Icon(Icons.category_outlined),
+                label: const Text('Quản lý danh mục'),
+              ),
+            if (missingWallets)
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await context.push(AppRouter.wallets);
+                  if (mounted) _loadData();
+                },
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: const Text('Tạo ví'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -701,6 +851,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ),
                   ),
                 )
+              : (_categories.isEmpty || _wallets.isEmpty)
+              ? _emptySetupState(context)
               : _buildForm(),
         ),
       ),

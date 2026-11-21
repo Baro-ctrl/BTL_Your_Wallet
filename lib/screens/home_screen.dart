@@ -7,6 +7,7 @@ import '../app/app_router.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/finance_ui.dart';
+import '../widgets/moment_image.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -175,15 +176,21 @@ class HomeScreen extends StatelessWidget {
 
             int income = 0;
             int expense = 0;
+            int currentMonthExpense = 0;
+            final now = DateTime.now();
 
             for (final doc in transactions) {
               final data = doc.data();
               final amount = _toAmount(data['amount']);
+              final date = _toDate(data['date']);
 
               if (data['type'] == 'income') {
                 income += amount;
               } else if (data['type'] == 'expense') {
                 expense += amount;
+                if (date.year == now.year && date.month == now.month) {
+                  currentMonthExpense += amount;
+                }
               }
             }
 
@@ -210,12 +217,38 @@ class HomeScreen extends StatelessWidget {
                       totalAmount + _toAmount(doc.data()['balance']),
                 );
 
-                return _buildHome(
-                  context,
-                  walletBalance,
-                  income,
-                  expense,
-                  transactions,
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: userRef.collection('budgets').snapshots(),
+                  builder: (context, budgetSnapshot) {
+                    if (budgetSnapshot.hasError) {
+                      return _errorScreen(
+                        'Không tải được ngân sách:\n${budgetSnapshot.error}',
+                      );
+                    }
+                    if (!budgetSnapshot.hasData) return _loadingScreen();
+
+                    final monthlyBudget = budgetSnapshot.data!.docs
+                        .where((doc) {
+                          final data = doc.data();
+                          return _toAmount(data['year']) == now.year &&
+                              _toAmount(data['month']) == now.month;
+                        })
+                        .fold<int>(
+                          0,
+                          (total, doc) =>
+                              total + _toAmount(doc.data()['amount']),
+                        );
+
+                    return _buildHome(
+                      context,
+                      walletBalance,
+                      income,
+                      expense,
+                      currentMonthExpense,
+                      monthlyBudget,
+                      transactions,
+                    );
+                  },
                 );
               },
             );
@@ -299,13 +332,69 @@ class HomeScreen extends StatelessWidget {
     int walletBalance,
     int income,
     int expense,
+    int currentMonthExpense,
+    int monthlyBudget,
     List<QueryDocumentSnapshot<Map<String, dynamic>>> transactions,
   ) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final userName =
+        currentUser?.displayName ??
+        currentUser?.email?.split('@').first ??
+        'Bạn';
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    int todayExpense = 0;
+    final todayMoments = <Map<String, dynamic>>[];
+
+    for (final doc in transactions) {
+      final data = doc.data();
+      final date = _toDate(data['date']);
+      final transactionDay = DateTime(date.year, date.month, date.day);
+      final amount = _toAmount(data['amount']);
+
+      if (transactionDay == today) {
+        if (data['type'] == 'expense') {
+          todayExpense += amount;
+        }
+
+        final imagePath = data['imagePath']?.toString().trim();
+        if (imagePath != null && imagePath.isNotEmpty) {
+          todayMoments.add({
+            'id': doc.id,
+            'imagePath': imagePath,
+            'category': _categoryName(data),
+            'amount': amount,
+          });
+        }
+      }
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
 
       appBar: AppBar(
-        title: const Text('Your Wallet'),
+        title: Row(
+          children: [
+            const CircleAvatar(
+              radius: 16,
+              backgroundColor: AppColors.primary,
+              child: Icon(Icons.person, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Xin chào, $userName! 👋',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Thông báo',
@@ -323,6 +412,188 @@ class HomeScreen extends StatelessWidget {
           children: [
             // THẺ TỔNG SỐ DƯ
             _balanceCard(walletBalance, income, expense),
+
+            const SizedBox(height: 16),
+
+            _monthBudgetCard(context, currentMonthExpense, monthlyBudget),
+
+            const SizedBox(height: 16),
+
+            // DÒNG TỔNG CHI HÔM NAY
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.today, color: AppColors.expense, size: 22),
+                      SizedBox(width: 8),
+                      Text(
+                        'Tổng chi hôm nay',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    formatVnd(todayExpense),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.expense,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // KHOẢNH KHẮC HÔM NAY (ẢNH DẢI NGANG)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Khoảnh khắc hôm nay 📸',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                TextButton.icon(
+                  onPressed: () => context.push(AppRouter.addExpense),
+                  icon: const Icon(Icons.add_a_photo, size: 16),
+                  label: const Text('Thêm ảnh'),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            SizedBox(
+              height: 90,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  // Nút + thêm giao dịch mới
+                  InkWell(
+                    onTap: () => context.push(AppRouter.addExpense),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      width: 80,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_circle_outline,
+                            color: AppColors.primary,
+                            size: 28,
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Thêm ảnh',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 10),
+
+                  if (todayMoments.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Text(
+                        'Chưa có ảnh chi tiêu hôm nay',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    ...todayMoments.map((moment) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: InkWell(
+                          onTap: () {
+                            context.push(
+                              AppRouter.transactionDetailPath(
+                                moment['id'] as String,
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: 85,
+                                  height: 90,
+                                  color: Colors.grey.shade200,
+                                  child: MomentImage(
+                                    imagePath: moment['imagePath'] as String,
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  child: Container(
+                                    color: Colors.black54,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 2,
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      moment['category'] as String,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 24),
 
@@ -454,6 +725,66 @@ class HomeScreen extends StatelessWidget {
               break;
           }
         },
+      ),
+    );
+  }
+
+  Widget _monthBudgetCard(BuildContext context, int spent, int budget) {
+    final remaining = budget > spent ? budget - spent : 0;
+    final progress = budget > 0 ? (spent / budget).clamp(0.0, 1.0) : 0.0;
+    final exceeded = budget > 0 && spent > budget;
+
+    return FinanceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Chi tiêu tháng này',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              TextButton(
+                onPressed: () => context.push(AppRouter.setBudget),
+                child: Text(budget == 0 ? 'Đặt mục tiêu' : 'Ngân sách'),
+              ),
+            ],
+          ),
+          Text(
+            formatVnd(spent),
+            style: TextStyle(
+              color: exceeded ? AppColors.expense : AppColors.primaryDark,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (budget == 0)
+            const Text(
+              'Chưa đặt ngân sách tháng này.',
+              style: TextStyle(color: AppColors.textSecondary),
+            )
+          else ...[
+            LinearProgressIndicator(
+              value: progress,
+              color: exceeded ? AppColors.expense : AppColors.primary,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              exceeded
+                  ? 'Đã vượt ngân sách ${formatVnd(spent - budget)} '
+                        '(hạn mức ${formatVnd(budget)})'
+                  : 'Còn lại ${formatVnd(remaining)} / ${formatVnd(budget)}',
+              style: TextStyle(
+                color: exceeded ? AppColors.expense : AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -620,7 +951,9 @@ class HomeScreen extends StatelessWidget {
     final date = _toDate(data['date']);
 
     final category = _categoryName(data);
-    final note = data['note']?.toString().trim() ?? '';
+    final note = data['title']?.toString().trim().isNotEmpty == true
+        ? data['title'].toString().trim()
+        : data['note']?.toString().trim() ?? '';
 
     final icon = _categoryIcon(data);
 
