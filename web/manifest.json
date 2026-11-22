@@ -1,6 +1,6 @@
 {
-    "name": "chi_tieu",
-    "short_name": "chi_tieu",
+    "name": "Your Wallet",
+    "short_name": "Your Wallet",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
