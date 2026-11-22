@@ -964,7 +964,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
 
       appBar: AppBar(title: const Text('Đặt ngân sách')),
 

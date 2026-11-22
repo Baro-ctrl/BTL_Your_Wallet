@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../widgets/finance_ui.dart';
@@ -75,12 +76,16 @@ class _WalletsScreenState extends State<WalletsScreen> {
   // 2. FORM THÊM / SỬA VÍ
   // ==========================================
 
-  Future<Map<String, String>?> _showWalletDialog({
+  Future<Map<String, dynamic>?> _showWalletDialog({
     String? initialName,
     String? initialType,
+    int initialBalance = 0,
   }) async {
     String name = initialName ?? '';
     String type = initialType ?? 'cash';
+    String balanceText = initialName == null && initialBalance == 0
+        ? ''
+        : initialBalance.toString();
 
     const validTypes = ['cash', 'bank', 'ewallet', 'other'];
 
@@ -90,7 +95,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
 
     final formKey = GlobalKey<FormState>();
 
-    return showDialog<Map<String, String>>(
+    return showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -100,54 +105,83 @@ class _WalletsScreenState extends State<WalletsScreen> {
           title: Text(initialName == null ? 'Thêm ví mới' : 'Chỉnh sửa ví'),
           content: Form(
             key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  autofocus: true,
-                  maxLength: 50,
-                  decoration: const InputDecoration(
-                    labelText: 'Tên ví',
-                    hintText: 'Ví dụ: MB Bank',
-                    prefixIcon: Icon(Icons.account_balance_wallet_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Vui lòng nhập tên ví';
-                    }
-                    return null;
-                  },
-                  onChanged: (value) {
-                    name = value;
-                  },
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Loại ví',
-                    prefixIcon: Icon(Icons.category_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('Tiền mặt')),
-                    DropdownMenuItem(value: 'bank', child: Text('Ngân hàng')),
-                    DropdownMenuItem(
-                      value: 'ewallet',
-                      child: Text('Ví điện tử'),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: name,
+                    autofocus: true,
+                    maxLength: 50,
+                    decoration: const InputDecoration(
+                      labelText: 'Tên ví',
+                      hintText: 'Ví dụ: MB Bank',
+                      prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+                      border: OutlineInputBorder(),
                     ),
-                    DropdownMenuItem(value: 'other', child: Text('Ví khác')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      type = value;
-                    }
-                  },
-                ),
-              ],
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Vui lòng nhập tên ví';
+                      }
+                      return null;
+                    },
+                    onChanged: (value) {
+                      name = value;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: type,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Loại ví',
+                      prefixIcon: Icon(Icons.category_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'cash', child: Text('Tiền mặt')),
+                      DropdownMenuItem(value: 'bank', child: Text('Ngân hàng')),
+                      DropdownMenuItem(
+                        value: 'ewallet',
+                        child: Text('Ví điện tử'),
+                      ),
+                      DropdownMenuItem(value: 'other', child: Text('Ví khác')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        type = value;
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: balanceText,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^-?\d*')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Số tiền trong ví (VNĐ)',
+                      hintText: '0',
+                      prefixIcon: Icon(Icons.payments_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) return null;
+                      if (int.tryParse(trimmed) == null) {
+                        return 'Vui lòng nhập số tiền hợp lệ';
+                      }
+                      return null;
+                    },
+                    onChanged: (value) {
+                      balanceText = value;
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -163,8 +197,16 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   return;
                 }
 
-                Navigator.of(dialogContext)
-                    .pop({'name': name.trim(), 'type': type});
+                final trimmedBalance = balanceText.trim();
+                final balance = trimmedBalance.isEmpty
+                    ? 0
+                    : int.parse(trimmedBalance);
+
+                Navigator.of(dialogContext).pop({
+                  'name': name.trim(),
+                  'type': type,
+                  'balance': balance,
+                });
               },
               child: const Text('Lưu'),
             ),
@@ -202,7 +244,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
         'userId': uid,
         'name': result['name'],
         'type': result['type'],
-        'balance': 0,
+        'balance': result['balance'] as int,
         'isDefault': existing.docs.isEmpty,
         'createdAt': Timestamp.fromDate(DateTime.now()),
       });
@@ -235,6 +277,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     final result = await _showWalletDialog(
       initialName: data['name']?.toString() ?? '',
       initialType: data['type']?.toString() ?? 'cash',
+      initialBalance: _amount(data['balance']),
     );
 
     if (result == null || !mounted) return;
@@ -247,6 +290,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
       await wallet.reference.update({
         'name': result['name'],
         'type': result['type'],
+        'balance': result['balance'] as int,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
@@ -618,7 +662,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Quản lý ví')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: walletsRef.snapshots(),

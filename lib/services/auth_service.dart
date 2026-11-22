@@ -116,8 +116,13 @@ class AuthService {
   // google_sign_in 7.x
   // ==========================================
 
+  static const String _googleServerClientId =
+      '554668924144-lgcs2tiajhmq3ubmhleh2809hbgo20af.apps.googleusercontent.com';
+
   Future<void> _initializeGoogle() {
-    return _googleInitialization ??= _googleSignIn.initialize();
+    return _googleInitialization ??= _googleSignIn.initialize(
+      serverClientId: _googleServerClientId,
+    );
   }
 
   Future<UserCredential> loginWithGoogle() async {

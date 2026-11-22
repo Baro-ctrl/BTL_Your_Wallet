@@ -10,6 +10,7 @@ import '../services/moment_image_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/finance_ui.dart';
+import '../widgets/moment_image.dart';
 
 // ==========================================
 // CALENDAR SCREEN
@@ -156,6 +157,90 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return result;
   }
 
+  bool _hasValidImage(String? imagePath) {
+    if (imagePath == null || imagePath.isEmpty) return false;
+    return MomentImageService.isRemoteUrl(imagePath) ||
+        File(imagePath).existsSync();
+  }
+
+  Widget _dayMomentsSection(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> dayTransactions,
+  ) {
+    final momentDocs = dayTransactions
+        .where((doc) => _hasValidImage(doc.data()['imagePath']?.toString()))
+        .toList();
+
+    if (momentDocs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FinanceTitle('Khoảnh khắc trong ngày (${momentDocs.length}) 📸'),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: momentDocs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final doc = momentDocs[index];
+              final data = doc.data();
+              final imagePath = data['imagePath'].toString();
+              final category = _categoryName(data);
+
+              return InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  context.push(AppRouter.transactionDetailPath(doc.id));
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        MomentImage(imagePath: imagePath, fit: BoxFit.cover),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            color: Colors.black54,
+                            child: Text(
+                              category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
   // ==========================================
   // 2. DAY DETAIL BOTTOM SHEET (MÀN BẢNG TRƯỢT NGHÈO TỪ DƯỚI LÊN)
   // ==========================================
@@ -184,7 +269,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -203,10 +288,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Text(
                   'Chi tiết ngày ${date.day}/${date.month}/${date.year}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -276,6 +361,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
+
+                _dayMomentsSection(dayTransactions),
 
                 const Text(
                   'Danh sách giao dịch',
@@ -458,14 +545,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               : FontWeight.normal,
                           color: selected
                               ? Colors.white
-                              : AppColors.textPrimary,
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 2),
 
-                      if (imagePath != null &&
-                          (MomentImageService.isRemoteUrl(imagePath) ||
-                              File(imagePath).existsSync()))
+                      if (_hasValidImage(imagePath))
                         Icon(
                           Icons.photo_camera,
                           size: 14,
@@ -757,6 +842,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
         const SizedBox(height: 20),
 
+        _dayMomentsSection(selectedTransactions),
+
         FinanceTitle('Giao dịch trong ngày (${selectedTransactions.length})'),
         const SizedBox(height: 12),
 
@@ -808,7 +895,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .collection('transactions');
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Lịch chi tiêu'), centerTitle: true),
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

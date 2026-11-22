@@ -41,8 +41,11 @@ class MomentImageService {
       'moment_${DateTime.now().microsecondsSinceEpoch}$extension',
     );
 
-    await ref.putFile(file, SettableMetadata(contentType: contentType));
-    return ref.getDownloadURL();
+    final snapshot = await ref.putFile(
+      file,
+      SettableMetadata(contentType: contentType),
+    );
+    return snapshot.ref.getDownloadURL();
   }
 
   Future<void> deleteRemote(String? imageUrl) async {

@@ -198,6 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _hasImage(Map<String, dynamic> data) {
     final candidates = [
+      data['imagePath'],
       data['imageUrl'],
       data['receiptImageUrl'],
       data['photoUrl'],

@@ -88,6 +88,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
 
   Widget _filterButton(String text, String value) {
     final selected = filter == value;
+    final theme = Theme.of(context);
 
     return Expanded(
       child: InkWell(
@@ -96,15 +97,17 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primary : Colors.white,
+            color: selected ? AppColors.primary : theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(
+              color: selected ? AppColors.primary : theme.dividerColor,
+            ),
           ),
           child: Text(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: selected ? Colors.white : AppColors.textPrimary,
+              color: selected ? Colors.white : theme.colorScheme.onSurface,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -219,7 +222,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         .collection('transactions');
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Lịch sử giao dịch')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: transactionsRef.snapshots(),
@@ -342,7 +345,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                           labelStyle: TextStyle(
                             color: selectedCategoryFilter == 'all'
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : Theme.of(context).colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
@@ -366,7 +369,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                             labelStyle: TextStyle(
                               color: isSelected
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : Theme.of(context).colorScheme.onSurface,
                               fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),

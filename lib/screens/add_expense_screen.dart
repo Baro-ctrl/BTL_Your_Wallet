@@ -350,11 +350,20 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       final note = _noteController.text.trim();
 
       if (_imagePath != null) {
-        uploadedImageUrl = await _momentImages.upload(
-          userId: user.uid,
-          transactionId: transactionRef.id,
-          localPath: _imagePath!,
-        );
+        try {
+          uploadedImageUrl = await _momentImages.upload(
+            userId: user.uid,
+            transactionId: transactionRef.id,
+            localPath: _imagePath!,
+          );
+        } on FirebaseException catch (error) {
+          // Nếu Firebase Storage chưa bật/chưa cấp quyền, giữ lại ảnh cục bộ để không mất khoảnh khắc.
+          debugPrint(
+            '[ADD_TRANSACTION] Storage upload failed (${error.code}), '
+            'fallback to local image: ${error.message}',
+          );
+          uploadedImageUrl = _imagePath;
+        }
       }
 
       if (!mounted) {
@@ -540,6 +549,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   Widget _typeChip({required String text, required String type}) {
     final active = _type == type;
+    final theme = Theme.of(context);
 
     return InkWell(
       onTap: _saving ? null : () => _changeType(type),
@@ -548,14 +558,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         duration: const Duration(milliseconds: 180),
         height: 46,
         decoration: BoxDecoration(
-          color: active ? AppColors.primary : AppColors.bg,
+          color: active ? AppColors.primary : theme.scaffoldBackgroundColor,
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
         child: Text(
           text,
           style: TextStyle(
-            color: active ? Colors.white : AppColors.textPrimary,
+            color: active ? Colors.white : theme.colorScheme.onSurface,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -567,19 +577,24 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     required String hint,
     required IconData icon,
   }) {
+    final theme = Theme.of(context);
+
     return InputDecoration(
       hintText: hint,
+      hintStyle: TextStyle(
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+      ),
       prefixIcon: Icon(icon, color: AppColors.primary),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: theme.colorScheme.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: theme.dividerColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: theme.dividerColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -590,14 +605,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   Widget _buildForm() {
     final categories = _filteredCategories;
+    final theme = Theme.of(context);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -720,9 +736,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ),
                     child: Text(
                       _formatDate(_selectedDate),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
-                        color: AppColors.textPrimary,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -741,9 +757,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     child: Text(
                       '${_selectedDate.hour.toString().padLeft(2, '0')}:'
                       '${_selectedDate.minute.toString().padLeft(2, '0')}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
-                        color: AppColors.textPrimary,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -752,12 +768,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          const Text(
+          Text(
             'Ảnh khoảnh khắc',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 14,
-              color: AppColors.textPrimary,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -766,16 +782,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   height: 120,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: AppColors.bg,
+                    color: theme.scaffoldBackgroundColor,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: theme.dividerColor),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'Chụp món bạn vừa chi tiêu',
-                        style: TextStyle(color: Colors.black45, fontSize: 13),
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.65,
+                          ),
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Row(
@@ -940,7 +961,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Thêm giao dịch')),
       body: SafeArea(
         child: SingleChildScrollView(
