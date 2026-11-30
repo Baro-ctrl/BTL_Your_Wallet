@@ -5,7 +5,7 @@ class AppColors {
   static const Color primaryDark = Color(0xFF2F80ED);
   static const Color secondary = Color(0xFFFFC94D);
 
-  static const Color bg = Color(0xFFF5F8FC);
+  static const Color bg = Color(0xFFEAF3FF);
   static const Color card = Colors.white;
   static const Color border = Color(0xFFE5ECF6);
 

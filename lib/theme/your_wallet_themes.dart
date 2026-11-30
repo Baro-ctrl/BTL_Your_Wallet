@@ -24,7 +24,7 @@ class YourWalletThemes {
 
     final background = isDark
         ? const Color(0xFF111827)
-        : const Color(0xFFF6F8FC);
+        : const Color(0xFFEAF3FF);
 
     final surface = isDark
         ? const Color(0xFF1F2937)

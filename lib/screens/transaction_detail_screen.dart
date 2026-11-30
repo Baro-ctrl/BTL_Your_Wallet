@@ -118,7 +118,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: appSecondaryTextColor(context)),
             ),
           ),
           const SizedBox(width: 12),
@@ -403,7 +403,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     const SizedBox(height: 16),
                     Text(
                       isIncome ? 'Khoản thu' : 'Khoản chi',
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: appSecondaryTextColor(context)),
                     ),
                     const SizedBox(height: 10),
                     Text(

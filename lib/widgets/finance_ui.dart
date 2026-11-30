@@ -1,4 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
+
+Color appSecondaryTextColor(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? Colors.white
+      : AppColors.textSecondary;
+}
 
 String formatVnd(int amount) {
   final negative = amount < 0;
@@ -8,6 +17,61 @@ String formatVnd(int amount) {
     (match) => '.',
   );
   return '${negative ? '-' : ''}$formatted đ';
+}
+
+bool _isOtherCategoryName(String name) {
+  final normalized = name.trim().toLowerCase();
+  return normalized == 'khác' || normalized == 'other';
+}
+
+DateTime? _parseFinanceDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
+
+int _parseFinanceInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString().trim() ?? '') ?? 0;
+}
+
+Map<String, String> buildBudgetCategoryNames(
+  Iterable<Map<String, dynamic>> budgets,
+) {
+  final result = <String, String>{};
+  for (final data in budgets) {
+    final categoryId = data['categoryId']?.toString().trim() ?? '';
+    final year = _parseFinanceInt(data['year']);
+    final month = _parseFinanceInt(data['month']);
+    final name = data['name']?.toString().trim() ?? '';
+    if (categoryId.isEmpty || year <= 0 || month <= 0 || name.isEmpty) {
+      continue;
+    }
+    if (_isOtherCategoryName(name)) continue;
+    result['${categoryId}_${year}_$month'] = name;
+  }
+  return result;
+}
+
+String resolveTransactionCategoryName(
+  Map<String, dynamic> data,
+  Map<String, String> budgetNames, {
+  String fallback = 'Khác',
+}) {
+  final rawName = data['categoryName']?.toString().trim() ?? '';
+  if (rawName.isEmpty || _isOtherCategoryName(rawName)) {
+    final categoryId = data['categoryId']?.toString().trim() ?? '';
+    final date = _parseFinanceDate(data['date']);
+    if (categoryId.isNotEmpty && date != null) {
+      final customName = budgetNames['${categoryId}_${date.year}_${date.month}'];
+      if (customName != null && customName.isNotEmpty) {
+        return customName;
+      }
+    }
+  }
+  return rawName.isEmpty ? fallback : rawName;
 }
 
 class FinanceCard extends StatelessWidget {

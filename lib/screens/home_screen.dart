@@ -227,7 +227,11 @@ class HomeScreen extends StatelessWidget {
                     }
                     if (!budgetSnapshot.hasData) return _loadingScreen();
 
-                    final monthlyBudget = budgetSnapshot.data!.docs
+                    final budgetDocs = budgetSnapshot.data!.docs;
+                    final budgetNames = buildBudgetCategoryNames(
+                      budgetDocs.map((doc) => doc.data()),
+                    );
+                    final monthlyBudget = budgetDocs
                         .where((doc) {
                           final data = doc.data();
                           return _toAmount(data['year']) == now.year &&
@@ -247,6 +251,7 @@ class HomeScreen extends StatelessWidget {
                       currentMonthExpense,
                       monthlyBudget,
                       transactions,
+                      budgetNames,
                     );
                   },
                 );
@@ -335,6 +340,7 @@ class HomeScreen extends StatelessWidget {
     int currentMonthExpense,
     int monthlyBudget,
     List<QueryDocumentSnapshot<Map<String, dynamic>>> transactions,
+    Map<String, String> budgetNames,
   ) {
     final currentUser = FirebaseAuth.instance.currentUser;
     final userName =
@@ -364,7 +370,11 @@ class HomeScreen extends StatelessWidget {
           todayMoments.add({
             'id': doc.id,
             'imagePath': imagePath,
-            'category': _categoryName(data),
+            'category': resolveTransactionCategoryName(
+              data,
+              budgetNames,
+              fallback: _categoryName(data),
+            ),
             'amount': amount,
           });
         }
@@ -531,11 +541,11 @@ class HomeScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: theme.dividerColor),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Chưa có ảnh chi tiêu hôm nay',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: appSecondaryTextColor(context),
                         ),
                       ),
                     )
@@ -629,18 +639,6 @@ class HomeScreen extends StatelessWidget {
                 ),
                 _quickAction(
                   context,
-                  Icons.bar_chart,
-                  'Thống kê',
-                  AppRouter.statistic,
-                ),
-                _quickAction(
-                  context,
-                  Icons.calendar_month,
-                  'Lịch',
-                  AppRouter.calendar,
-                ),
-                _quickAction(
-                  context,
                   Icons.savings,
                   'Ngân sách',
                   AppRouter.setBudget,
@@ -654,15 +652,8 @@ class HomeScreen extends StatelessWidget {
                 _quickAction(
                   context,
                   Icons.receipt_long,
-                  'Giao dịch',
+                  'Lịch sử giao dịch',
                   AppRouter.transactions,
-                ),
-                _quickAction(context, Icons.person, 'Hồ sơ', AppRouter.profile),
-                _quickAction(
-                  context,
-                  Icons.edit,
-                  'Sửa hồ sơ',
-                  AppRouter.editProfile,
                 ),
               ],
             ),
@@ -689,18 +680,18 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 8),
 
             if (transactions.isEmpty)
-              const FinanceCard(
+              FinanceCard(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Column(
                     children: [
                       Icon(
                         Icons.receipt_long_outlined,
                         size: 40,
-                        color: AppColors.textSecondary,
+                        color: appSecondaryTextColor(context),
                       ),
-                      SizedBox(height: 12),
-                      Text('Chưa có giao dịch nào'),
+                      const SizedBox(height: 12),
+                      const Text('Chưa có giao dịch nào'),
                     ],
                   ),
                 ),
@@ -709,7 +700,7 @@ class HomeScreen extends StatelessWidget {
             // 5 GIAO DỊCH MỚI NHẤT
             ...transactions
                 .take(5)
-                .map((doc) => _transactionTile(context, doc)),
+                .map((doc) => _transactionTile(context, doc, budgetNames)),
           ],
         ),
       ),
@@ -769,9 +760,9 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (budget == 0)
-            const Text(
+            Text(
               'Chưa đặt ngân sách tháng này.',
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: appSecondaryTextColor(context)),
             )
           else ...[
             LinearProgressIndicator(
@@ -787,7 +778,9 @@ class HomeScreen extends StatelessWidget {
                         '(hạn mức ${formatVnd(budget)})'
                   : 'Còn lại ${formatVnd(remaining)} / ${formatVnd(budget)}',
               style: TextStyle(
-                color: exceeded ? AppColors.expense : AppColors.textSecondary,
+                color: exceeded
+                    ? AppColors.expense
+                    : appSecondaryTextColor(context),
                 fontSize: 12,
               ),
             ),
@@ -839,6 +832,7 @@ class HomeScreen extends StatelessWidget {
                   'Tổng thu giao dịch',
                   income,
                   Icons.arrow_downward,
+                  AppColors.income,
                 ),
               ),
               const SizedBox(width: 12),
@@ -847,6 +841,7 @@ class HomeScreen extends StatelessWidget {
                   'Tổng chi giao dịch',
                   expense,
                   Icons.arrow_upward,
+                  AppColors.expense,
                 ),
               ),
             ],
@@ -860,40 +855,62 @@ class HomeScreen extends StatelessWidget {
   // 9. TỔNG THU VÀ TỔNG CHI
   // ==========================================
 
-  Widget _balanceInfo(String title, int amount, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, color: Colors.white, size: 18),
+  Widget _balanceInfo(
+    String title,
+    int amount,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: color.withValues(alpha: 0.14),
+            child: Icon(icon, color: color, size: 16),
+          ),
 
-        const SizedBox(width: 6),
+          const SizedBox(width: 8),
 
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-
-              const SizedBox(height: 5),
-
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatVnd(amount),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-            ],
+
+                const SizedBox(height: 3),
+
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatVnd(amount),
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -953,6 +970,7 @@ class HomeScreen extends StatelessWidget {
   Widget _transactionTile(
     BuildContext context,
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    Map<String, String> budgetNames,
   ) {
     final data = doc.data();
 
@@ -960,7 +978,11 @@ class HomeScreen extends StatelessWidget {
     final amount = _toAmount(data['amount']);
     final date = _toDate(data['date']);
 
-    final category = _categoryName(data);
+    final category = resolveTransactionCategoryName(
+      data,
+      budgetNames,
+      fallback: _categoryName(data),
+    );
     final note = data['title']?.toString().trim().isNotEmpty == true
         ? data['title'].toString().trim()
         : data['note']?.toString().trim() ?? '';
@@ -1014,8 +1036,8 @@ class HomeScreen extends StatelessWidget {
                         note,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: appSecondaryTextColor(context),
                           fontSize: 12,
                         ),
                       ),
@@ -1025,8 +1047,8 @@ class HomeScreen extends StatelessWidget {
 
                     Text(
                       _dateText(date),
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: appSecondaryTextColor(context),
                         fontSize: 11,
                       ),
                     ),

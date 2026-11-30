@@ -28,6 +28,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   DateTime visibleMonth = DateTime(DateTime.now().year, DateTime.now().month);
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  Map<String, String> _budgetNames = const {};
 
   // ==========================================
   // 1. QUAY VỀ TRANG CHỦ
@@ -114,8 +115,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
   // ==========================================
 
   String _categoryName(Map<String, dynamic> data) {
-    final saved = data['categoryName']?.toString().trim() ?? '';
-    if (saved.isNotEmpty) return saved;
+    final resolved = resolveTransactionCategoryName(
+      data,
+      _budgetNames,
+      fallback: '',
+    );
+    if (resolved.isNotEmpty) return resolved;
 
     const defaultNames = <String, String>{
       'food': 'Ăn',
@@ -371,12 +376,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(height: 12),
 
                 if (dayTransactions.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Text(
                         'Chưa có giao dịch trong ngày này',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: appSecondaryTextColor(context)),
                       ),
                     ),
                   )
@@ -637,17 +642,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         note,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: appSecondaryTextColor(context),
                         ),
                       ),
                     ],
                     const SizedBox(height: 4),
                     Text(
                       date == null ? 'Chưa có giờ' : _timeText(date),
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: appSecondaryTextColor(context),
                         fontSize: 11,
                       ),
                     ),
@@ -668,10 +673,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 size: 18,
-                color: AppColors.textSecondary,
+                color: appSecondaryTextColor(context),
               ),
             ],
           ),
@@ -778,11 +783,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       size: 20,
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Thu nhập',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: appSecondaryTextColor(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -814,11 +819,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       size: 20,
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Chi tiêu',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: appSecondaryTextColor(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -858,7 +863,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Icon(
                     Icons.receipt_long_outlined,
                     size: 40,
-                    color: AppColors.textSecondary,
+                    color: appSecondaryTextColor(context),
                   ),
                   SizedBox(height: 12),
                   Text(
@@ -889,40 +894,47 @@ class _CalendarScreenState extends State<CalendarScreen> {
       );
     }
 
-    final transactionsRef = _db
-        .collection('users')
-        .doc(user.uid)
-        .collection('transactions');
+    final userRef = _db.collection('users').doc(user.uid);
+    final transactionsRef = userRef.collection('transactions');
+    final budgetsRef = userRef.collection('budgets');
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Lịch chi tiêu'), centerTitle: true),
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: transactionsRef.snapshots(),
+          stream: budgetsRef.snapshots(),
+          builder: (context, budgetSnapshot) {
+            _budgetNames = buildBudgetCategoryNames(
+              budgetSnapshot.data?.docs.map((doc) => doc.data()) ?? const [],
+            );
 
-          builder: (context, snapshot) {
-            // LỖI TẢI DỮ LIỆU
-            if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Không tải được lịch giao dịch:\n${snapshot.error}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.expense),
-                  ),
-                ),
-              );
-            }
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: transactionsRef.snapshots(),
+              builder: (context, snapshot) {
+                // LỖI TẢI DỮ LIỆU
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Không tải được lịch giao dịch:\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.expense),
+                      ),
+                    ),
+                  );
+                }
 
-            // ĐANG TẢI DỮ LIỆU
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
+                // ĐANG TẢI DỮ LIỆU
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-            // HIỂN THỊ LỊCH
-            return _buildCalendar(snapshot.data!.docs);
+                // HIỂN THỊ LỊCH
+                return _buildCalendar(snapshot.data!.docs);
+              },
+            );
           },
         ),
       ),

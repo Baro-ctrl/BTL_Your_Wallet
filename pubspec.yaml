@@ -65,9 +65,9 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#E6F6FF"
-  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  image_path: "assets/icon/wallet_logo.png"
+  adaptive_icon_background: "#45B3F3"
+  adaptive_icon_foreground: "assets/icon/wallet_logo_foreground.png"
   remove_alpha_ios: true
 
 # For information on the generic Dart part of this file, see the

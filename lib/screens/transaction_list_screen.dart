@@ -43,10 +43,17 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
-  String _categoryName(Map<String, dynamic> data) {
-    final name = data['categoryName']?.toString().trim() ?? '';
+  String _categoryName(
+    Map<String, dynamic> data,
+    Map<String, String> budgetNames,
+  ) {
+    final resolved = resolveTransactionCategoryName(
+      data,
+      budgetNames,
+      fallback: '',
+    );
 
-    if (name.isNotEmpty) return name;
+    if (resolved.isNotEmpty) return resolved;
 
     const names = <String, String>{
       'food': 'Ăn',
@@ -116,12 +123,15 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     );
   }
 
-  Widget _transactionTile(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  Widget _transactionTile(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    Map<String, String> budgetNames,
+  ) {
     final data = doc.data();
     final isIncome = data['type'] == 'income';
     final amount = _amount(data['amount']);
     final date = _date(data['date']);
-    final category = _categoryName(data);
+    final category = _categoryName(data, budgetNames);
     final note = data['title']?.toString().trim().isNotEmpty == true
         ? data['title'].toString().trim()
         : data['note']?.toString().trim() ?? '';
@@ -167,18 +177,18 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                         note,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: appSecondaryTextColor(context),
                         ),
                       ),
                     ],
                     const SizedBox(height: 4),
                     Text(
                       _timeText(date),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: appSecondaryTextColor(context),
                       ),
                     ),
                   ],
@@ -216,63 +226,71 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
       );
     }
 
-    final transactionsRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .collection('transactions');
+    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final transactionsRef = userRef.collection('transactions');
+    final budgetsRef = userRef.collection('budgets');
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Lịch sử giao dịch')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: transactionsRef.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Không tải được giao dịch:\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
+        stream: budgetsRef.snapshots(),
+        builder: (context, budgetSnapshot) {
+          final budgetNames = buildBudgetCategoryNames(
+            budgetSnapshot.data?.docs.map((doc) => doc.data()) ?? const [],
+          );
 
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: transactionsRef.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Không tải được giao dịch:\n${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
 
-          // Lọc theo tháng đang chọn
-          final allDocs = snapshot.data!.docs;
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-          final monthDocs = allDocs.where((doc) {
-            final date = _date(doc.data()['date']);
-            return date.year == selectedMonth.year &&
-                date.month == selectedMonth.month;
-          }).toList();
+              // Lọc theo tháng đang chọn
+              final allDocs = snapshot.data!.docs;
 
-          // Thu thập danh sách các danh mục có trong tháng này để tạo Filter Chips
-          final categoriesSet = <String>{};
-          for (final doc in monthDocs) {
-            categoriesSet.add(_categoryName(doc.data()));
-          }
-          final availableCategories = categoriesSet.toList()..sort();
+              final monthDocs = allDocs.where((doc) {
+                final date = _date(doc.data()['date']);
+                return date.year == selectedMonth.year &&
+                    date.month == selectedMonth.month;
+              }).toList();
 
-          // Áp dụng bộ lọc Thu/Chi và Bộ lọc Danh mục
-          final filteredDocs =
-              monthDocs.where((doc) {
-                final data = doc.data();
-                final matchesType = (filter == 'all' || data['type'] == filter);
-                final catName = _categoryName(data);
-                final matchesCategory =
-                    (selectedCategoryFilter == 'all' ||
-                    catName == selectedCategoryFilter);
-                return matchesType && matchesCategory;
-              }).toList()..sort(
-                (a, b) =>
-                    _date(b.data()['date']).compareTo(_date(a.data()['date'])),
-              );
+              // Thu thập danh sách các danh mục có trong tháng này để tạo Filter Chips
+              final categoriesSet = <String>{};
+              for (final doc in monthDocs) {
+                categoriesSet.add(_categoryName(doc.data(), budgetNames));
+              }
+              final availableCategories = categoriesSet.toList()..sort();
+
+              // Áp dụng bộ lọc Thu/Chi và Bộ lọc Danh mục
+              final filteredDocs =
+                  monthDocs.where((doc) {
+                    final data = doc.data();
+                    final matchesType =
+                        (filter == 'all' || data['type'] == filter);
+                    final catName = _categoryName(data, budgetNames);
+                    final matchesCategory =
+                        (selectedCategoryFilter == 'all' ||
+                        catName == selectedCategoryFilter);
+                    return matchesType && matchesCategory;
+                  }).toList()..sort(
+                    (a, b) => _date(
+                      b.data()['date'],
+                    ).compareTo(_date(a.data()['date'])),
+                  );
 
           // Gom nhóm giao dịch theo ngày (YYYY-MM-DD)
           final groupedTransactions =
@@ -407,13 +425,13 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
               const SizedBox(height: 12),
 
               if (filteredDocs.isEmpty)
-                const FinanceCard(
+                FinanceCard(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Center(
                       child: Text(
                         'Không có giao dịch trong tháng này',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: appSecondaryTextColor(context)),
                       ),
                     ),
                   ),
@@ -486,14 +504,16 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                         ],
                       ),
                     ),
-                    ...dayDocs.map(_transactionTile),
+                    ...dayDocs.map((doc) => _transactionTile(doc, budgetNames)),
                   ],
                 );
               }),
             ],
           );
         },
-      ),
-    );
+      );
+    },
+  ),
+);
   }
 }

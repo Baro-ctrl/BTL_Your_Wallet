@@ -20,6 +20,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _monthlyGoalController = TextEditingController();
+  final TextEditingController _customCategoryController =
+      TextEditingController();
 
   bool _loadingMonthlyGoal = false;
   bool _savingMonthlyGoal = false;
@@ -53,6 +55,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
   void dispose() {
     _amountController.dispose();
     _monthlyGoalController.dispose();
+    _customCategoryController.dispose();
     super.dispose();
   }
 
@@ -255,6 +258,11 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
         .fold<int>(0, (total, doc) => total + _toAmount(doc.data()['amount']));
   }
 
+  bool _isOtherCategory(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final name = doc.data()['name']?.toString().trim().toLowerCase() ?? '';
+    return name == 'khác' || name == 'other';
+  }
+
   Future<void> _saveBudget(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> categories,
   ) async {
@@ -297,8 +305,12 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
       return;
     }
 
+    final selectedCategoryDoc = matchingCategories.first;
+    final customName = _customCategoryController.text.trim();
     final categoryName =
-        matchingCategories.first.data()['name']?.toString() ?? 'Danh mục';
+        _isOtherCategory(selectedCategoryDoc) && customName.isNotEmpty
+        ? customName
+        : (selectedCategoryDoc.data()['name']?.toString() ?? 'Danh mục');
 
     setState(() {
       _saving = true;
@@ -336,6 +348,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
       if (!mounted) return;
 
       _amountController.clear();
+      _customCategoryController.clear();
 
       _message(
         existing.exists
@@ -381,12 +394,82 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
       _categoryId = categoryId;
 
       _amountController.text = _toAmount(data['amount']).toString();
+
+      final savedName = data['name']?.toString().trim() ?? '';
+      final normalized = savedName.toLowerCase();
+      _customCategoryController.text =
+          (normalized == 'khác' || normalized == 'other') ? '' : savedName;
     });
 
     _message(
       'Đã điền thông tin. '
       'Bạn có thể sửa hạn mức rồi nhấn Lưu ngân sách.',
     );
+  }
+
+  Future<void> _deleteBudget(
+    QueryDocumentSnapshot<Map<String, dynamic>> budget,
+  ) async {
+    if (_saving) return;
+
+    final data = budget.data();
+    final categoryName = data['name']?.toString() ?? 'Danh mục';
+    final month = _toAmount(data['month']);
+    final year = _toAmount(data['year']);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Xóa ngân sách'),
+          content: Text(
+            'Bạn có chắc muốn xóa ngân sách "$categoryName" '
+            '(Tháng $month/$year)?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Xóa'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+    });
+
+    try {
+      await budget.reference.delete();
+
+      if (!mounted) return;
+
+      if (_categoryId == data['categoryId']?.toString()) {
+        _amountController.clear();
+      }
+
+      _message('Đã xóa ngân sách "$categoryName".');
+    } on FirebaseException catch (error) {
+      _message('Không xóa được ngân sách: ${error.message ?? error.code}');
+    } catch (error) {
+      _message('Không xóa được ngân sách: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+        });
+      }
+    }
   }
 
   // ==========================================
@@ -526,7 +609,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
             style: TextStyle(
               color: remaining < 0
                   ? AppColors.expense
-                  : AppColors.textSecondary,
+                  : appSecondaryTextColor(context),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -579,6 +662,12 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
         ? _categoryId
         : null;
 
+    final showCustomCategoryInput =
+        selectedValue != null &&
+        availableCategories.any(
+          (doc) => doc.id == selectedValue && _isOtherCategory(doc),
+        );
+
     return FinanceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,9 +703,29 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
                 : (value) {
                     setState(() {
                       _categoryId = value;
+                      _customCategoryController.clear();
                     });
                   },
           ),
+
+          if (showCustomCategoryInput) ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Tên danh mục mới (tùy chọn)',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _customCategoryController,
+              enabled: !_saving,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Ví dụ: Du lịch, Mua sắm...',
+                prefixIcon: Icon(Icons.edit_outlined),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
 
           if (availableCategories.isEmpty) ...[
             const SizedBox(height: 8),
@@ -776,19 +885,28 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
                         Text(
                           'Tháng ${data['month']}/'
                           '${data['year']}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: appSecondaryTextColor(context),
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  const Icon(
+                  Icon(
                     Icons.edit_outlined,
-                    color: AppColors.textSecondary,
+                    color: appSecondaryTextColor(context),
                     size: 20,
+                  ),
+                  IconButton(
+                    tooltip: 'Xóa ngân sách',
+                    onPressed: _saving ? null : () => _deleteBudget(budget),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.danger,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
@@ -798,10 +916,10 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Đã chi',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: appSecondaryTextColor(context),
                       fontSize: 12,
                     ),
                   ),
@@ -829,8 +947,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
                     child: Text(
                       '/ ${formatVnd(limit)}',
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: appSecondaryTextColor(context),
                         fontSize: 12,
                       ),
                     ),
@@ -875,8 +993,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
               else
                 Text(
                   'Còn lại ${formatVnd(remaining)}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: appSecondaryTextColor(context),
                     fontSize: 12,
                   ),
                 ),
@@ -919,8 +1037,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
             const FinanceTitle('Ngân sách đã đặt'),
             Text(
               _monthText(_selectedMonth),
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: appSecondaryTextColor(context),
                 fontSize: 12,
               ),
             ),
