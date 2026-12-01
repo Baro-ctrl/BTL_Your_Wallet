@@ -1,17 +1,25 @@
 <div align="center">
-  <img src="assets/icon/wallet_logo.png" alt="Your Wallet Logo" width="110" />
+  <img src="assets/icon/wallet_logo.png" alt="Your Wallet Logo" width="120" />
   <h1>Your Wallet</h1>
-  <p><strong>Ứng dụng quản lý chi tiêu cá nhân thông minh xây dựng bằng Flutter &amp; Firebase</strong></p>
+  <p><strong>Ứng dụng quản lý tài chính và chi tiêu cá nhân thông minh trên nền tảng Flutter &amp; Firebase</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter" />
     <img src="https://img.shields.io/badge/Dart-%5E3.13.4-0175C2?logo=dart&logoColor=white" alt="Dart" />
     <img src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore%20%7C%20Storage-FFCA28?logo=firebase&logoColor=black" alt="Firebase" />
+    <img src="https://img.shields.io/badge/State%20Management-Provider-00BFA5" alt="Provider" />
+    <img src="https://img.shields.io/badge/Routing-GoRouter-6200EA" alt="GoRouter" />
     <img src="https://img.shields.io/badge/UI%20Design-Figma-F24E1E?logo=figma&logoColor=white" alt="Figma" />
   </p>
 
   <p>
-    <a href="https://www.figma.com/design/QEtNsFrLRx8mHoXft177r8/%E1%BB%A8ng-d%E1%BB%A5ng-Qu%E1%BA%A3n-L%C3%AD-Chi-Ti%C3%AAu?node-id=1-4&t=ZqDZqEQo8EK8HarE-1">Thiết kế UI trên Figma</a>
+    <a href="#giới-thiệu">Giới thiệu</a> •
+    <a href="#tính-năng-chi-tiết">Tính năng</a> •
+    <a href="#kiến-trúc--cơ-sở-dữ-liệu">Kiến trúc &amp; Firestore</a> •
+    <a href="#công-nghệ-sử-dụng">Công nghệ</a> •
+    <a href="#cấu-trúc-thư-mục">Cấu trúc</a> •
+    <a href="#hướng-dẫn-cài-đặt--chạy-dự-án">Cài đặt</a> •
+    <a href="#kiểm-thử--build">Kiểm thử</a>
   </p>
 </div>
 
@@ -19,83 +27,133 @@
 
 ## Giới thiệu
 
-**Your Wallet** là ứng dụng di động hỗ trợ theo dõi thu chi hằng ngày, quản lý nhiều ví tiền, thiết lập ngân sách theo danh mục/tháng, lưu giữ ảnh khoảnh khắc chi tiêu và trực quan hóa dữ liệu tài chính theo thời gian thực trên nền tảng **Flutter** và **Firebase**.
+**Your Wallet** là ứng dụng di động giúp người dùng ghi chép thu chi hằng ngày, quản lý đồng thời nhiều nguồn ví, kiểm soát ngân sách theo từng danh mục/tháng, lưu giữ ảnh khoảnh khắc chi tiêu và theo dõi biểu đồ thống kê tài chính theo thời gian thực.
+
+Ứng dụng được phát triển bằng **Flutter** kết hợp hệ sinh thái **Firebase** (Authentication, Cloud Firestore, Firebase Storage), hỗ trợ đồng bộ dữ liệu tức thì và giao diện **Light / Dark Mode** linh hoạt theo từng tài khoản.
+
+- **Thiết kế UI/UX (Figma)**: [Ứng dụng Quản Lí Chi Tiêu](https://www.figma.com/design/QEtNsFrLRx8mHoXft177r8/%E1%BB%A8ng-d%E1%BB%A5ng-Qu%E1%BA%A3n-L%C3%AD-Chi-Ti%C3%AAu?node-id=1-4&t=ZqDZqEQo8EK8HarE-1)
+- **Repository**: [Baro-ctrl/BTL_Your_Wallet](https://github.com/Baro-ctrl/BTL_Your_Wallet)
 
 ---
 
-## Tính năng chính
+## Tính năng chi tiết
 
-### 1. Xác thực & Bảo mật tài khoản
-- Đăng ký, đăng nhập bằng **Email / Mật khẩu** và **Google Sign-In**.
-- Đăng nhập, liên kết và đặt lại mật khẩu bằng **Số điện thoại (OTP)**.
-- Quên mật khẩu & đặt lại mật khẩu qua Email.
-- Quản lý thông tin hồ sơ cá nhân và đăng xuất an toàn.
+### 1. Xác thực & Quản lý tài khoản
+- **Đa phương thức đăng nhập**:
+  - Email & Mật khẩu (`LoginScreen`, `RegisterScreen`).
+  - Đăng nhập nhanh bằng tài khoản **Google** (`GoogleSignIn` + `FirebaseAuth`).
+  - Đăng nhập, liên kết số điện thoại và đặt lại mật khẩu qua **OTP SMS** (`PhoneLoginScreen`, `OtpScreen`, `PhoneResetPasswordScreen`).
+- **Khôi phục mật khẩu**: gửi yêu cầu đặt lại mật khẩu qua Email (`ForgotPasswordScreen`, `ResetPasswordScreen`, `ResetPasswordSuccessScreen`).
+- **Hồ sơ cá nhân (`ProfileScreen`, `EditProfileScreen`)**:
+  - Thống kê nhanh tổng số giao dịch, số giao dịch có **ảnh đính kèm** và chuỗi ngày ghi chép liên tiếp (**streak**).
+  - Chỉnh sửa tên hiển thị, ảnh đại diện và đăng xuất an toàn với hộp thoại xác nhận (`LogoutDialog`).
 
-### 2. Tổng quan & Quản lý giao dịch
+### 2. Trang chủ & Theo dõi thu chi tức thì
 - **Trang chủ (`HomeScreen`)**:
-  - Thẻ tổng số dư ví, phân biệt **Tổng thu** (xanh) và **Tổng chi** (đỏ).
-  - Theo dõi tiến độ chi tiêu tháng hiện tại so với ngân sách và tổng chi trong ngày.
-  - **Khoảnh khắc hôm nay**: chụp/chọn ảnh hóa đơn hoặc món chi tiêu trong ngày và mở nhanh chi tiết giao dịch.
-  - **Tiện ích nhanh**: truy cập nhanh Ví, Danh mục, Ngân sách, Tổng kết tháng và Lịch sử giao dịch.
-- **Thêm / Chỉnh sửa / Xóa giao dịch**:
-  - Tự động cập nhật số dư ví theo thời gian thực qua Firestore Transaction.
-  - Hỗ trợ đính kèm ảnh khoảnh khắc (ưu tiên upload Firebase Storage, tự động fallback lưu cục bộ nếu Storage chưa kích hoạt).
+  - Thẻ tổng số dư toàn bộ ví, hiển thị tách biệt **Tổng thu** (xanh lá) và **Tổng chi** (đỏ).
+  - Thẻ **Chi tiêu tháng này** kèm thanh tiến độ so với tổng hạn mức ngân sách tháng.
+  - Hiển thị **Tổng chi hôm nay** và dải **Khoảnh khắc hôm nay** (xem nhanh các ảnh chụp trong ngày và mở thẳng chi tiết giao dịch khi chạm vào).
+  - **Tiện ích nhanh**: truy cập trực tiếp Ví, Danh mục, Ngân sách, Tổng kết và Lịch sử giao dịch.
+
+### 3. Ghi chép, Lưu ảnh khoảnh khắc & Lịch sử giao dịch
+- **Thêm giao dịch (`AddExpenseScreen`)**:
+  - Phân loại **Chi tiêu / Thu nhập**, chọn danh mục, ví thanh toán, ngày giờ, tên món và ghi chú.
+  - Cập nhật số dư ví nguyên tử qua **Firestore Transaction** (`TransactionProvider.addTransactionWithWalletUpdate`).
+  - Hỗ trợ chụp ảnh từ Camera hoặc chọn từ Thư viện (`MomentImageService`): ưu tiên upload lên **Firebase Storage** và tự động fallback sang lưu đường dẫn cục bộ nếu Storage chưa được kích hoạt.
+- **Chi tiết & Chỉnh sửa giao dịch (`TransactionDetailScreen`)**: xem đầy đủ thông tin, ảnh khoảnh khắc, chỉnh sửa hoặc xóa giao dịch (tự động hoàn lại số dư ví).
 - **Lịch sử giao dịch (`TransactionListScreen`)**:
-  - Gom nhóm giao dịch theo ngày, lọc theo tháng, loại giao dịch (**Tất cả / Thu / Chi**) và theo danh mục.
+  - Gom nhóm giao dịch theo từng ngày kèm tổng thu/chi trong ngày.
+  - Lọc linh hoạt theo **Tháng**, **Tất cả / Thu / Chi** và **Danh mục**.
 
-### 3. Quản lý ví & Danh mục
-- **Quản lý ví (`WalletsScreen`)**: tạo, chỉnh sửa tên, loại ví (Tiền mặt, Ngân hàng, Ví điện tử, Khác), cập nhật số dư ví, đặt ví mặc định và xóa ví.
-- **Quản lý danh mục (`CategoriesScreen`)**: danh mục Thu/Chi mặc định và tùy chỉnh danh mục riêng.
+### 4. Quản lý Ví & Danh mục
+- **Quản lý ví (`WalletsScreen`)**:
+  - Tạo mới, chỉnh sửa tên, loại ví (*Tiền mặt*, *Ngân hàng*, *Ví điện tử*, *Ví khác*), cập nhật số dư ví trực tiếp, đặt ví mặc định và xóa ví.
+- **Quản lý danh mục (`CategoriesScreen`)**:
+  - Khởi tạo sẵn bộ danh mục Thu/Chi mặc định khi tạo tài khoản (`DefaultDataService`), đồng thời cho phép thêm hoặc xóa danh mục tùy chỉnh.
 
-### 4. Ngân sách, Cảnh báo & Nhắc nhở
+### 5. Ngân sách, Tổng kết & Thông báo cục bộ
 - **Đặt ngân sách (`SetBudgetScreen`)**:
-  - Thiết lập mục tiêu tổng chi tiêu theo tháng và hạn mức riêng cho từng danh mục.
-  - Hỗ trợ đặt tên hiển thị tùy chỉnh cho danh mục **Khác** theo từng tháng (ví dụ: *Du lịch*), đồng bộ hiển thị trên Lịch sử giao dịch, Lịch chi tiêu và Trang chủ.
-  - Chỉnh sửa hoặc xóa ngân sách đã đặt.
-- **Thông báo cục bộ (`LocalNotificationService`)**:
-  - Cảnh báo khi chi tiêu danh mục chạm ngưỡng **90%** hoặc **vượt hạn mức**.
-  - Nhắc nhở ghi chép giao dịch hằng ngày lúc **20:00** (bật/tắt trong Hồ sơ cá nhân).
+  - Thiết lập mục tiêu chi tiêu tổng cho từng tháng (`monthly_budget_totals`) và hạn mức riêng cho từng danh mục (`budgets`).
+  - Khi chọn danh mục **Khác**, hỗ trợ đặt **tên hiển thị tùy chỉnh theo tháng** (ví dụ: *Du lịch*) nhưng vẫn giữ nguyên bản chất thuộc danh mục **Khác** để mọi giao dịch **Khác** trong tháng đó được cộng dồn chính xác và đồng bộ tên hiển thị trên Trang chủ, Lịch sử giao dịch, Lịch chi tiêu.
+  - Chỉnh sửa hạn mức hoặc xóa ngân sách đã đặt kèm hộp thoại xác nhận.
+- **Cảnh báo & Nhắc nhở (`LocalNotificationService`, `NotificationScreen`)**:
+  - Tự động gửi thông báo cục bộ và lưu lịch sử thông báo khi chi tiêu danh mục đạt **90%** hoặc **vượt hạn mức**.
+  - Bật/tắt nhắc nhở ghi chép giao dịch hằng ngày lúc **20:00** trong Hồ sơ cá nhân.
 
-### 5. Lịch chi tiêu, Thống kê & Tổng kết tháng
-- **Lịch chi tiêu (`CalendarScreen`)**: xem giao dịch theo từng ngày trong tháng, đánh dấu ngày có giao dịch/ảnh khoảnh khắc và hiển thị dải ảnh khoảnh khắc của ngày được chọn.
-- **Thống kê (`StatisticScreen`)**: biểu đồ tròn phân bổ chi tiêu theo danh mục và biểu đồ cột thu/chi theo ngày trong tháng.
-- **Tổng kết tháng (`MonthSummaryScreen`)**: tổng hợp thu/chi, mức độ hoàn thành ngân sách và trạng thái chi tiêu từng danh mục.
+### 6. Lịch chi tiêu, Thống kê & Tổng kết tháng
+- **Lịch chi tiêu (`CalendarScreen`)**:
+  - Lịch tháng trực quan đánh dấu các ngày có giao dịch và ngày có ảnh khoảnh khắc.
+  - Hiển thị thu/chi của ngày được chọn, dải **Khoảnh khắc trong ngày**, danh sách giao dịch và **Xem bảng trượt** (`DraggableScrollableSheet`).
+- **Thống kê (`StatisticScreen`)**: biểu đồ tròn tỷ trọng chi tiêu theo danh mục và biểu đồ cột thu/chi theo ngày trong tháng.
+- **Tổng kết tháng (`MonthSummaryScreen`)**: tổng hợp thu nhập, chi tiêu, số dư ròng và đánh giá trạng thái ngân sách từng danh mục (`MonthSummaryLogic`).
 
-### 6. Giao diện Sáng / Tối (Light & Dark Mode)
-- Hỗ trợ chuyển đổi mượt mà giữa **Light Mode** (nền `#EAF3FF`) và **Dark Mode**, lưu tùy chọn theo từng tài khoản người dùng qua `ThemeController`.
+### 7. Giao diện Sáng / Tối (Light & Dark Mode)
+- Chuyển đổi trực tiếp trong Hồ sơ cá nhân (`ThemeController`), tự động lưu cấu hình riêng cho từng tài khoản người dùng qua `SharedPreferences`.
+- Light Mode sử dụng nền xanh pastel `#EAF3FF`; Dark Mode sử dụng nền tối `#111827` và bề mặt thẻ `#1F2937`.
 
 ---
 
-## Công nghệ & Thư viện sử dụng
+## Kiến trúc & Cơ sở dữ liệu
 
-| Thành phần | Công nghệ / Package |
-| :--- | :--- |
-| Framework | Flutter & Dart (`^3.13.4`) |
-| State Management | `provider` (`^6.1.5+1`) |
-| Điều hướng | `go_router` (`^18.1.1`) |
-| Backend & Lưu trữ | `firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_storage` |
-| Đăng nhập | `google_sign_in`, `pinput` |
-| Hình ảnh & Tệp | `image_picker`, `path_provider`, `path` |
-| Thông báo | `flutter_local_notifications`, `timezone`, `flutter_timezone` |
-| Lưu trữ cục bộ & Định dạng | `shared_preferences`, `intl` |
-| Launcher Icon | `flutter_launcher_icons` |
+### Luồng điều hướng & Tầng ứng dụng
+- **Định tuyến (`AppRouter` - `go_router`)**:
+  - Tự động lắng nghe `FirebaseAuth.instance.authStateChanges()` qua `AuthRouterNotifier` để bảo vệ các route riêng tư và điều hướng người dùng đã đăng nhập vào `/home`.
+  - Thanh điều hướng 5 nút dùng chung (`AppBottomNav`): **Trang chủ**, **Lịch**, **Thêm giao dịch** (nút nổi trung tâm), **Thống kê**, **Hồ sơ**.
+- **Tổ chức tầng dữ liệu**:
+  - `UI (Screens / Widgets)` → `Providers (TransactionProvider, ExpenseProvider)` → `Repositories (TransactionRepository)` & `Services` → `Firebase (Auth / Firestore / Storage)` & `Local Storage`.
+
+### Cấu trúc Cloud Firestore
+Mỗi người dùng có nhánh dữ liệu riêng biệt dưới `users/{uid}`:
+
+```text
+users/{uid}
+├── wallets/{walletId}                  # Tên ví, loại ví, số dư (balance), mặc định (isDefault)
+├── categories/{categoryId}             # Tên, loại (income/expense), icon, màu sắc, isDefault
+├── transactions/{transactionId}        # Loại, số tiền, categoryId, categoryName, walletId, title, note, date, imagePath
+├── budgets/{categoryId_YYYY_MM}        # Hạn mức theo danh mục & tháng, tên hiển thị (name)
+├── monthly_budget_totals/{YYYY_MM}     # Mục tiêu tổng chi tiêu tháng và cờ cảnh báo 90% (notifyAt90)
+└── notifications/{notificationId}      # Cảnh báo ngân sách, trạng thái đã đọc (isRead)
+```
+
+---
+
+## Công nghệ sử dụng
+
+| Nhóm | Công nghệ / Package | Phiên bản | Mục đích |
+| :--- | :--- | :--- | :--- |
+| Framework | Flutter & Dart SDK | `^3.13.4` | Xây dựng ứng dụng đa nền tảng |
+| State Management | `provider` | `^6.1.5+1` | Quản lý trạng thái giao dịch & chi tiêu |
+| Điều hướng | `go_router` | `^18.1.1` | Định tuyến declarative & Auth guard |
+| Firebase | `firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_storage` | `^5.1.0` / `^7.x` / `^14.0.1` | Xác thực, CSDL thời gian thực & lưu trữ ảnh |
+| Đăng nhập mở rộng | `google_sign_in`, `pinput` | `^7.2.0` / `^6.0.2` | Google Sign-In & nhập mã OTP |
+| Media & Lưu trữ | `image_picker`, `path_provider`, `path`, `shared_preferences` | `^1.1.2` / `^2.x` | Chụp/chọn ảnh & lưu cài đặt cục bộ |
+| Thông báo & Thời gian | `flutter_local_notifications`, `timezone`, `flutter_timezone`, `intl` | `^23.0.1` / `^0.11.2` / `^0.20.3` | Thông báo định kỳ, cảnh báo & định dạng ngày/tiền |
+| Công cụ phát triển | `flutter_lints`, `flutter_launcher_icons` | `^6.0.0` / `^0.14.3` | Kiểm tra chuẩn code & sinh launcher icon |
 
 ---
 
 ## Cấu trúc thư mục
 
 ```text
-lib/
-├── app/            # Cấu hình định tuyến GoRouter (app_router.dart)
-├── models/         # Mô hình dữ liệu (TransactionModel, CategoryModel, ...)
-├── providers/      # Quản lý trạng thái (TransactionProvider, ExpenseProvider)
-├── repositories/   # Tầng truy vấn dữ liệu Firestore
-├── screens/        # Các màn hình giao diện chính & xác thực
-├── services/       # Auth, OTP, LocalNotification, MomentImage, ThemeController, MonthSummaryLogic
-├── theme/          # Bảng màu và cấu hình Light/Dark theme
-├── widgets/        # Thành phần giao diện dùng chung (AppBottomNav, FinanceCard, MomentImage, ...)
-├── firebase_options.dart
-└── main.dart
+BTL_Your_Wallet/
+├── android/                  # Cấu hình Android (Manifest, Gradle, google-services.json, Adaptive Icons)
+├── ios/                      # Cấu hình iOS (Info.plist, AppIcon)
+├── assets/
+│   └── icon/                 # Logo ứng dụng (wallet_logo.png, wallet_logo_foreground.png)
+├── lib/
+│   ├── app/                  # AppRouter & AuthRouterNotifier
+│   ├── models/               # TransactionModel, CategoryModel
+│   ├── providers/            # TransactionProvider, ExpenseProvider
+│   ├── repositories/         # TransactionRepository
+│   ├── screens/              # Toàn bộ màn hình xác thực, tài chính, thống kê & hồ sơ
+│   ├── services/             # AuthService, PhoneOtpService, LocalNotificationService, MomentImageService, MonthSummaryLogic, ThemeController, DefaultDataService
+│   ├── theme/                # AppColors, AppTheme, YourWalletThemes
+│   ├── widgets/              # AppBottomNav, FinanceCard, FinanceTitle, MomentImage, ...
+│   ├── firebase_options.dart # Cấu hình Firebase cho các nền tảng
+│   └── main.dart             # Điểm khởi chạy ứng dụng
+├── test/                     # Unit test & Widget test
+├── storage.rules             # Quy tắc bảo mật Firebase Storage
+└── pubspec.yaml              # Khai báo dependencies & cấu hình launcher icons
 ```
 
 ---
@@ -103,33 +161,50 @@ lib/
 ## Hướng dẫn cài đặt & Chạy dự án
 
 ### 1. Yêu cầu môi trường
-- Flutter SDK (tương thích Dart `^3.13.4`)
-- Android Studio / Xcode hoặc thiết bị thật / máy ảo Android có Google Play Services
-- Tài khoản Firebase đã cấu hình `google-services.json` (Android) / `GoogleService-Info.plist` (iOS)
+- **Flutter SDK** (Dart SDK `^3.13.4`)
+- **Android Studio** / **Xcode** hoặc thiết bị thật / máy ảo Android có **Google Play Services**
+- **Git**
 
-### 2. Cài đặt thư viện
+### 2. Tải mã nguồn và cài đặt thư viện
 ```bash
 git clone https://github.com/Baro-ctrl/BTL_Your_Wallet.git
 cd BTL_Your_Wallet
 flutter pub get
 ```
 
-### 3. Cấu hình Firebase (khi chạy trên máy mới)
-- Bật các phương thức đăng nhập **Email/Password**, **Google**, **Phone** trong **Firebase Console -> Authentication -> Sign-in method**.
-- Nếu sử dụng **Google Sign-In** hoặc **Phone OTP** trên Android, thêm **SHA-1** và **SHA-256** của máy vào **Project settings -> Your apps** trên Firebase Console, sau đó tải lại `android/app/google-services.json`.
+### 3. Cấu hình Firebase
+1. Tạo hoặc sử dụng project Firebase và đặt file `google-services.json` vào `android/app/google-services.json` (và `GoogleService-Info.plist` cho iOS nếu build iOS).
+2. Trong **Firebase Console → Authentication → Sign-in method**, bật các phương thức:
+   - **Email/Password**
+   - **Google**
+   - **Phone** *(nếu test OTP trên gói Spark miễn phí, cấu hình thêm số test tại mục **Phone numbers for testing**)*
+3. Thêm **SHA-1** và **SHA-256** của keystore máy phát triển vào **Project settings → Your apps (`com.example.chi_tieu`) → Add fingerprint**, sau đó tải lại `google-services.json` để sử dụng **Google Sign-In** và **Phone OTP**.
+4. Bật **Cloud Firestore** và **Firebase Storage** (deploy `storage.rules` nếu cần lưu ảnh trực tuyến).
 
 ### 4. Chạy ứng dụng
 ```bash
 flutter run
 ```
 
-### 5. Kiểm tra chất lượng mã nguồn & Kiểm thử
+---
+
+## Kiểm thử & Build
+
+### Phân tích tĩnh & Chạy Unit / Widget Test
 ```bash
+# Kiểm tra lỗi cú pháp & lint
 flutter analyze --no-pub
+
+# Chạy toàn bộ bộ test (bottom_nav_test, month_summary_logic_test, transaction_model_test, widget_test)
 flutter test --no-pub
 ```
 
----
+### Build file cài đặt Android (APK)
+```bash
+flutter build apk --release
+```
 
-## Thiết kế & Tài liệu
-- **Figma UI/UX**: [Ứng dụng Quản Lí Chi Tiêu](https://www.figma.com/design/QEtNsFrLRx8mHoXft177r8/%E1%BB%A8ng-d%E1%BB%A5ng-Qu%E1%BA%A3n-L%C3%AD-Chi-Ti%C3%AAu?node-id=1-4&t=ZqDZqEQo8EK8HarE-1)
+### Sinh lại Launcher Icon (khi thay đổi logo trong `assets/icon/`)
+```bash
+dart run flutter_launcher_icons
+```
