@@ -1,13 +1,9 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../app/app_router.dart';
@@ -432,9 +428,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 const SizedBox(height: 16),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
-                  child:
-                      MomentImageService.isRemoteUrl(imagePath) ||
-                          File(imagePath).existsSync()
+                  child: MomentImageService.isDisplayablePath(imagePath)
                       ? SizedBox(
                           height: 240,
                           width: double.infinity,
@@ -681,17 +675,14 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
     try {
       final picked = await _imagePicker.pickImage(
         source: source,
+        maxWidth: 1200,
         imageQuality: 70,
       );
       if (picked == null || !mounted) return;
 
-      final appDir = await getApplicationDocumentsDirectory();
-      final fileName =
-          '${DateTime.now().microsecondsSinceEpoch}${path.extension(picked.path)}';
-      final saved = await File(picked.path)
-          .copy(path.join(appDir.path, fileName));
-
-      setState(() => _imagePath = saved.path);
+      final savedPath = await MomentImageService.persistPickedImage(picked);
+      if (!mounted) return;
+      setState(() => _imagePath = savedPath);
     } catch (error) {
       if (!mounted) return;
       if (error is PlatformException &&
@@ -902,7 +893,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
 
               const SizedBox(height: 14),
 
-              if (_imagePath != null && File(_imagePath!).existsSync())
+              if (MomentImageService.isDisplayablePath(_imagePath))
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(

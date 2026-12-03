@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -163,9 +161,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   bool _hasValidImage(String? imagePath) {
-    if (imagePath == null || imagePath.isEmpty) return false;
-    return MomentImageService.isRemoteUrl(imagePath) ||
-        File(imagePath).existsSync();
+    return MomentImageService.isDisplayablePath(imagePath);
   }
 
   Widget _dayMomentsSection(

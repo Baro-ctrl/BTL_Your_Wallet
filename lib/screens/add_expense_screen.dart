@@ -1,13 +1,9 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
 import '../app/app_router.dart';
@@ -69,24 +65,23 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     super.dispose();
   }
 
-  // Chụp / chọn và lưu ảnh local
+  // Chụp / chọn và lưu ảnh local (hoặc data URL trên Web)
   Future<void> _pickImage(ImageSource source) async {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: source,
+        maxWidth: 1200,
         imageQuality: 70,
       );
 
       if (pickedFile != null && mounted) {
-        final appDir = await getApplicationDocumentsDirectory();
-        final fileName =
-            '${DateTime.now().millisecondsSinceEpoch}${path.extension(pickedFile.path)}';
-        final savedImage = await File(pickedFile.path)
-            .copy('${appDir.path}/$fileName');
+        final savedPath = await MomentImageService.persistPickedImage(
+          pickedFile,
+        );
 
         if (!mounted) return;
         setState(() {
-          _imagePath = savedImage.path;
+          _imagePath = savedPath;
         });
       }
     } on PlatformException catch (error) {

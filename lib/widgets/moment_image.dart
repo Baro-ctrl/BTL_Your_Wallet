@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/moment_image_service.dart';
@@ -26,11 +27,31 @@ class MomentImage extends StatelessWidget {
       );
     }
 
-    if (MomentImageService.isRemoteUrl(imagePath)) {
+    if (MomentImageService.isDataUrl(imagePath)) {
+      try {
+        final bytes = UriData.fromUri(Uri.parse(imagePath)).contentAsBytes();
+        return Image.memory(
+          bytes,
+          fit: fit,
+          errorBuilder: imageErrorBuilder,
+        );
+      } catch (e, stack) {
+        return imageErrorBuilder(context, e, stack);
+      }
+    }
+
+    if (MomentImageService.isRemoteUrl(imagePath) ||
+        MomentImageService.isBlobUrl(imagePath)) {
       return Image.network(
         imagePath,
         fit: fit,
         errorBuilder: imageErrorBuilder,
+      );
+    }
+
+    if (kIsWeb) {
+      return const Center(
+        child: Icon(Icons.broken_image_outlined, color: Colors.grey),
       );
     }
 

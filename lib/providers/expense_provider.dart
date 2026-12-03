@@ -1,11 +1,9 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
 import '../models/transaction_model.dart';
 import '../models/category_model.dart';
 import '../models/wallet_model.dart';
+import '../services/moment_image_service.dart';
 
 class ExpenseProvider with ChangeNotifier {
   final List<TransactionModel> _transactions = [];
@@ -78,13 +76,10 @@ class ExpenseProvider with ChangeNotifier {
   List<CategoryModel> get defaultCategories => _defaultCategories;
   List<WalletModel> get wallets => _wallets;
 
-  // Lưu ảnh khoảnh khắc vào thư mục riêng của app
+  // Lưu ảnh khoảnh khắc vào thư mục riêng của app (hoặc data URL trên Web)
   Future<String?> saveImageLocally(XFile imageFile) async {
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final fileName = '${DateTime.now().millisecondsSinceEpoch}${path.extension(imageFile.path)}';
-      final savedImage = await File(imageFile.path).copy('${appDir.path}/$fileName');
-      return savedImage.path;
+      return await MomentImageService.persistPickedImage(imageFile);
     } catch (e) {
       debugPrint('Lỗi lưu ảnh: $e');
       return null;
