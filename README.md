@@ -41,11 +41,9 @@
 
 ## Ảnh chụp màn hình
 
-> _Gợi ý: Lưu ảnh chụp màn hình vào thư mục `docs/screenshots/` và cập nhật lại đường dẫn bên dưới._
-
-| Trang chủ (Light) | Trang chủ (Dark) |  Lịch chi tiêu  | Thống kê &amp; Ngân sách |
-| :---------------: | :--------------: | :-------------: | :----------------------: |
-|  _Đang cập nhật_  | _Đang cập nhật_  | _Đang cập nhật_ |     _Đang cập nhật_      |
+| Trang chủ (Light Mode) | Trang chủ (Dark Mode) | Lịch chi tiêu | Thống kê chi tiêu | Ngân sách &amp; Tài chính |
+| :--------------------: | :-------------------: | :-----------: | :---------------: | :-----------------------: |
+| <img src="docs/screenshots/Lightmode.png" alt="Trang chủ Light Mode" width="180" /> | <img src="docs/screenshots/Darkmode.png" alt="Trang chủ Dark Mode" width="180" /> | <img src="docs/screenshots/Schedule.png" alt="Lịch chi tiêu" width="180" /> | <img src="docs/screenshots/Static.png" alt="Thống kê chi tiêu" width="180" /> | <img src="docs/screenshots/Finance.png" alt="Ngân sách và Tài chính" width="180" /> |
 
 ---
 
