@@ -245,9 +245,9 @@ dart run flutter_launcher_icons
 
 | Thành viên     | Nhánh phát triển | Module phụ trách chính                                                                                            |
 | :------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------- |
-| **Gia Bảo**    | `Gia-Bao`        | Đặt ngân sách, Tổng kết tháng, Thông báo cục bộ (cảnh báo 90% &amp; nhắc nhở hằng ngày), Tích hợp &amp; giao diện |
-| **Minh Thông** | `Minh-Thong`     | Trang chủ, Quản lý ví, Lịch chi tiêu, Lịch sử giao dịch, Thêm giao dịch &amp; đồng bộ ảnh khoảnh khắc             |
-| **Tấn Đạt**    | `Tan-Dat`        | Xác thực tài khoản (Email/Google/Phone OTP), Đổi/Quên mật khẩu, Dark Mode &amp; Điều hướng                        |
+| **Bùi Châu Gia Bảo**    | `Gia-Bao`        | Đặt ngân sách, Tổng kết tháng, Thông báo cục bộ (cảnh báo 90% &amp; nhắc nhở hằng ngày), Tích hợp &amp; giao diện |
+| **Huỳnh Minh Thông** | `Minh-Thong`     | Trang chủ, Quản lý ví, Lịch chi tiêu, Lịch sử giao dịch, Thêm giao dịch &amp; đồng bộ ảnh khoảnh khắc             |
+| **Nguyễn Tấn Đạt**    | `Tan-Dat`        | Xác thực tài khoản (Email/Google/Phone OTP), Đổi/Quên mật khẩu, Dark Mode &amp; Điều hướng                        |
 
 ---
 
