@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      return android;
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -18,6 +18,16 @@ class DefaultFirebaseOptions {
         return android;
     }
   }
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDXMLBTNc_uhaAezufoRbd2ID8vllWVk9I',
+    appId: '1:554668924144:web:0262c85cfa1d1a6a0ef635',
+    messagingSenderId: '554668924144',
+    projectId: 'your-wallet-f797a',
+    authDomain: 'your-wallet-f797a.firebaseapp.com',
+    storageBucket: 'your-wallet-f797a.firebasestorage.app',
+    measurementId: 'G-0FNCG2VW31',
+  );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDaNpjjvT0okjp2ncAP8-tgQSod2tB1hRQ',
