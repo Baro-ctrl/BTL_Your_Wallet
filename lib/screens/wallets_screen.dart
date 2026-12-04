@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
+import '../utils/currency_input_formatter.dart';
 import '../widgets/finance_ui.dart';
 
 class WalletsScreen extends StatefulWidget {
@@ -85,7 +85,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     String type = initialType ?? 'cash';
     String balanceText = initialName == null && initialBalance == 0
         ? ''
-        : initialBalance.toString();
+        : CurrencyInputFormatter.formatInt(initialBalance, showZero: true);
 
     const validTypes = ['cash', 'bank', 'ewallet', 'other'];
 
@@ -159,19 +159,19 @@ class _WalletsScreenState extends State<WalletsScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       signed: true,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^-?\d*')),
+                    inputFormatters: const [
+                      CurrencyInputFormatter(allowNegative: true),
                     ],
                     decoration: const InputDecoration(
                       labelText: 'Số tiền trong ví (VNĐ)',
-                      hintText: '0',
+                      hintText: '0 đ',
                       prefixIcon: Icon(Icons.payments_outlined),
                       border: OutlineInputBorder(),
                     ),
                     validator: (value) {
                       final trimmed = value?.trim() ?? '';
                       if (trimmed.isEmpty) return null;
-                      if (int.tryParse(trimmed) == null) {
+                      if (CurrencyInputFormatter.parseInt(trimmed) == null) {
                         return 'Vui lòng nhập số tiền hợp lệ';
                       }
                       return null;
@@ -200,7 +200,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 final trimmedBalance = balanceText.trim();
                 final balance = trimmedBalance.isEmpty
                     ? 0
-                    : int.parse(trimmedBalance);
+                    : (CurrencyInputFormatter.parseInt(trimmedBalance) ?? 0);
 
                 Navigator.of(dialogContext).pop({
                   'name': name.trim(),

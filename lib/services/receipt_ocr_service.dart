@@ -32,7 +32,7 @@ class ReceiptScanResult {
 }
 
 class ReceiptOcrService {
-  static const String defaultModelName = 'gemini-3.8-flash';
+  static const String defaultModelName = 'gemini-3.5-flash-lite';
 
   final GenerativeModel? _customModel;
 
@@ -45,6 +45,7 @@ class ReceiptOcrService {
       model: defaultModelName,
       generationConfig: GenerationConfig(
         temperature: 0.1,
+        maxOutputTokens: 256,
         responseMimeType: 'application/json',
       ),
     );
@@ -87,7 +88,7 @@ Quy tắc:
           TextPart(prompt),
           InlineDataPart(mimeType, imageBytes),
         ]),
-      ]);
+      ]).timeout(const Duration(seconds: 25));
 
       final text = response.text;
       if (text == null || text.trim().isEmpty) {

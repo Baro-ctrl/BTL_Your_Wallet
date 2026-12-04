@@ -10,6 +10,7 @@ import '../app/app_router.dart';
 import '../providers/transaction_provider.dart';
 import '../services/moment_image_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/currency_input_formatter.dart';
 import '../widgets/finance_ui.dart';
 import '../widgets/moment_image.dart';
 
@@ -559,10 +560,12 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
 
     final amount = original['amount'];
 
+    final parsedAmount = amount is num
+        ? amount.toInt()
+        : (CurrencyInputFormatter.parseInt(amount?.toString() ?? '') ?? 0);
+
     _amountController = TextEditingController(
-      text: amount is num
-          ? amount.toInt().toString()
-          : amount?.toString() ?? '',
+      text: CurrencyInputFormatter.formatInt(parsedAmount),
     );
 
     _titleController = TextEditingController(
@@ -703,9 +706,7 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
   }
 
   void _submit() {
-    final amount = int.tryParse(
-      _amountController.text.trim().replaceAll('.', ''),
-    );
+    final amount = CurrencyInputFormatter.parseInt(_amountController.text);
 
     if (amount == null || amount <= 0) {
       _showError('Số tiền phải lớn hơn 0.');
@@ -802,9 +803,10 @@ class _TransactionEditDialogState extends State<_TransactionEditDialog> {
               TextField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [CurrencyInputFormatter()],
                 decoration: const InputDecoration(
                   labelText: 'Số tiền (VNĐ)',
+                  hintText: 'Ví dụ: 1.000.000 đ',
                   prefixIcon: Icon(Icons.payments_outlined),
                   border: OutlineInputBorder(),
                 ),

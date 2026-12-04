@@ -13,6 +13,7 @@ import '../services/moment_image_service.dart';
 import '../services/receipt_ocr_service.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/currency_input_formatter.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../services/local_notification_service.dart';
 import '../widgets/finance_ui.dart';
@@ -160,8 +161,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: source,
-        maxWidth: 1600,
-        imageQuality: 85,
+        maxWidth: 1024,
+        imageQuality: 75,
       );
       if (pickedFile == null || !mounted) return;
 
@@ -169,24 +170,29 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
       final bytes = await pickedFile.readAsBytes();
       final mimeType = _inferMimeType(pickedFile);
-      final savedPath = await MomentImageService.persistPickedImage(pickedFile);
       final categoryNames = _filteredCategories
           .map((c) => (c['name'] ?? '').toString())
           .where((name) => name.isNotEmpty)
           .toList();
 
-      final result = await _ocrService.scanReceipt(
+      final ocrFuture = _ocrService.scanReceipt(
         imageBytes: bytes,
         mimeType: mimeType,
         availableCategories: categoryNames,
       );
+      final saveFuture = MomentImageService.persistPickedImage(pickedFile);
+
+      final result = await ocrFuture;
+      final savedPath = await saveFuture;
 
       if (!mounted) return;
 
       setState(() {
         _imagePath = savedPath;
         if (result.amount != null && result.amount! > 0) {
-          _amountController.text = result.amount.toString();
+          _amountController.text = CurrencyInputFormatter.formatInt(
+            result.amount!,
+          );
         }
         if (result.title != null && result.title!.isNotEmpty) {
           _titleController.text = result.title!;
@@ -428,13 +434,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
-    final rawAmount = _amountController.text
-        .trim()
-        .replaceAll('.', '')
-        .replaceAll(',', '')
-        .replaceAll(' ', '');
-
-    final amount = int.tryParse(rawAmount);
+    final amount = CurrencyInputFormatter.parseInt(_amountController.text);
 
     if (amount == null || amount <= 0) {
       _showMessage('Vui lòng nhập số tiền lớn hơn 0.');
@@ -791,9 +791,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             controller: _amountController,
             enabled: !_saving,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: const [CurrencyInputFormatter()],
             decoration: _inputDecoration(
-              hint: 'Số tiền (VNĐ)',
+              hint: 'Ví dụ: 1.000.000 đ',
               icon: Icons.payments_outlined,
             ),
           ),
