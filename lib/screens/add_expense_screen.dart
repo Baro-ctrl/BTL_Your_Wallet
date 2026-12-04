@@ -10,8 +10,10 @@ import '../app/app_router.dart';
 import '../models/transaction_model.dart';
 import '../services/auth_service.dart';
 import '../services/moment_image_service.dart';
+import '../services/receipt_ocr_service.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/currency_input_formatter.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../services/local_notification_service.dart';
 import '../widgets/finance_ui.dart';
@@ -27,6 +29,7 @@ class AddExpenseScreen extends StatefulWidget {
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final MomentImageService _momentImages = MomentImageService();
+  final ReceiptOcrService _ocrService = ReceiptOcrService();
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _titleController = TextEditingController();
@@ -41,6 +44,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _scanningOcr = false;
 
   String? _loadError;
 
@@ -97,6 +101,143 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     } catch (e) {
       debugPrint('[ADD_TRANSACTION] Image pick error: $e');
       _showMessage('Không thể chọn ảnh: $e');
+    }
+  }
+
+  String _inferMimeType(XFile file) {
+    final declared = file.mimeType?.toLowerCase();
+    if (declared != null && declared.startsWith('image/')) {
+      return declared;
+    }
+    final name = file.name.toLowerCase();
+    if (name.endsWith('.png')) return 'image/png';
+    if (name.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  Future<void> _showOcrSourceSheet() async {
+    if (_saving || _scanningOcr) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Chụp ảnh hóa đơn'),
+                  onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text('Chọn hóa đơn từ thư viện'),
+                  onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (source != null) {
+      await _scanReceipt(source);
+    }
+  }
+
+  Future<void> _scanReceipt(ImageSource source) async {
+    try {
+      final XFile? pickedFile = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        imageQuality: 75,
+      );
+      if (pickedFile == null || !mounted) return;
+
+      setState(() => _scanningOcr = true);
+
+      final bytes = await pickedFile.readAsBytes();
+      final mimeType = _inferMimeType(pickedFile);
+      final categoryNames = _filteredCategories
+          .map((c) => (c['name'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toList();
+
+      final ocrFuture = _ocrService.scanReceipt(
+        imageBytes: bytes,
+        mimeType: mimeType,
+        availableCategories: categoryNames,
+      );
+      final saveFuture = MomentImageService.persistPickedImage(pickedFile);
+
+      final result = await ocrFuture;
+      final savedPath = await saveFuture;
+
+      if (!mounted) return;
+
+      setState(() {
+        _imagePath = savedPath;
+        if (result.amount != null && result.amount! > 0) {
+          _amountController.text = CurrencyInputFormatter.formatInt(
+            result.amount!,
+          );
+        }
+        if (result.title != null && result.title!.isNotEmpty) {
+          _titleController.text = result.title!;
+        }
+        if (result.note != null &&
+            result.note!.isNotEmpty &&
+            _noteController.text.trim().isEmpty) {
+          _noteController.text = result.note!;
+        }
+        if (result.date != null) {
+          _selectedDate = result.date!;
+        }
+        if (result.categoryName != null) {
+          final target = result.categoryName!.toLowerCase();
+          for (final cat in _filteredCategories) {
+            final name = (cat['name'] ?? '').toString().toLowerCase();
+            if (name == target ||
+                name.contains(target) ||
+                target.contains(name)) {
+              _selectedCategoryId = cat['id'] as String?;
+              break;
+            }
+          }
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Đã đọc hóa đơn bằng AI. Vui lòng kiểm tra lại thông tin.',
+          ),
+          backgroundColor: AppColors.income,
+        ),
+      );
+    } on ReceiptOcrException catch (e) {
+      if (!mounted) return;
+      _showMessage(e.message);
+    } catch (e) {
+      if (!mounted) return;
+      debugPrint('[ADD_TRANSACTION] OCR error: $e');
+      _showMessage('Không thể quét hóa đơn: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _scanningOcr = false);
+      }
     }
   }
 
@@ -293,13 +434,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
-    final rawAmount = _amountController.text
-        .trim()
-        .replaceAll('.', '')
-        .replaceAll(',', '')
-        .replaceAll(' ', '');
-
-    final amount = int.tryParse(rawAmount);
+    final amount = CurrencyInputFormatter.parseInt(_amountController.text);
 
     if (amount == null || amount <= 0) {
       _showMessage('Vui lòng nhập số tiền lớn hơn 0.');
@@ -624,14 +759,41 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: (_saving || _scanningOcr) ? null : _showOcrSourceSheet,
+            icon: _scanningOcr
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.document_scanner_outlined, size: 20),
+            label: Text(
+              _scanningOcr
+                  ? 'Đang đọc hóa đơn bằng AI...'
+                  : 'Quét hóa đơn tự động (AI OCR)',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: BorderSide(
+                color: AppColors.primary.withValues(alpha: 0.45),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           TextField(
             controller: _amountController,
             enabled: !_saving,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: const [CurrencyInputFormatter()],
             decoration: _inputDecoration(
-              hint: 'Số tiền (VNĐ)',
+              hint: 'Ví dụ: 1.000.000 đ',
               icon: Icons.payments_outlined,
             ),
           ),

@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
+import '../utils/currency_input_formatter.dart';
 import '../widgets/finance_ui.dart';
 import '../services/local_notification_service.dart';
 
@@ -170,9 +170,9 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
 
       final data = snapshot.data();
 
-      _monthlyGoalController.text = _toAmount(data?['amount']) == 0
-          ? ''
-          : _toAmount(data?['amount']).toString();
+      _monthlyGoalController.text = CurrencyInputFormatter.formatInt(
+        _toAmount(data?['amount']),
+      );
 
       setState(() {
         _notifyAt90 = data?['notifyAt90'] as bool? ?? true;
@@ -195,8 +195,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
       return;
     }
 
-    final amount = int.tryParse(
-      _monthlyGoalController.text.trim().replaceAll(' ', ''),
+    final amount = CurrencyInputFormatter.parseInt(
+      _monthlyGoalController.text,
     );
 
     if (amount == null || amount <= 0) {
@@ -283,13 +283,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
       return;
     }
 
-    final amount = int.tryParse(
-      _amountController.text
-          .trim()
-          .replaceAll('.', '')
-          .replaceAll(',', '')
-          .replaceAll(' ', ''),
-    );
+    final amount = CurrencyInputFormatter.parseInt(_amountController.text);
 
     if (amount == null || amount <= 0) {
       _message('Giới hạn chi tiêu phải lớn hơn 0.');
@@ -393,7 +387,9 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
 
       _categoryId = categoryId;
 
-      _amountController.text = _toAmount(data['amount']).toString();
+      _amountController.text = CurrencyInputFormatter.formatInt(
+        _toAmount(data['amount']),
+      );
 
       final savedName = data['name']?.toString().trim() ?? '';
       final normalized = savedName.toLowerCase();
@@ -556,8 +552,7 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
     List<QueryDocumentSnapshot<Map<String, dynamic>>> budgets,
   ) {
     final goal =
-        int.tryParse(_monthlyGoalController.text.trim().replaceAll(' ', '')) ??
-        0;
+        CurrencyInputFormatter.parseInt(_monthlyGoalController.text) ?? 0;
     final allocated = _allocatedAmount(budgets);
     final remaining = goal - allocated;
 
@@ -574,11 +569,10 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
             controller: _monthlyGoalController,
             enabled: !_loadingMonthlyGoal && !_savingMonthlyGoal,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: const [CurrencyInputFormatter()],
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
-              hintText: 'Ví dụ: 5000000',
-              suffixText: 'VNĐ',
+              hintText: 'Ví dụ: 5.000.000 đ',
               prefixIcon: Icon(Icons.flag_outlined),
               border: OutlineInputBorder(),
             ),
@@ -593,7 +587,8 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
                     ? null
                     : () {
                         setState(() {
-                          _monthlyGoalController.text = amount.toString();
+                          _monthlyGoalController.text =
+                              CurrencyInputFormatter.formatInt(amount);
                         });
                       },
               );
@@ -749,10 +744,9 @@ class _SetBudgetScreenState extends State<SetBudgetScreen> {
             controller: _amountController,
             enabled: !_saving,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: const [CurrencyInputFormatter()],
             decoration: const InputDecoration(
-              hintText: 'Ví dụ: 2000000',
-              suffixText: 'VNĐ',
+              hintText: 'Ví dụ: 2.000.000 đ',
               prefixIcon: Icon(Icons.payments_outlined),
               border: OutlineInputBorder(),
             ),
