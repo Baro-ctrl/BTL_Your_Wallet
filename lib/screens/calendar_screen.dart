@@ -141,6 +141,128 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
+  Future<void> _pickMonthYear() async {
+    int tempYear = visibleMonth.year;
+    final now = DateTime.now();
+
+    final picked = await showDialog<DateTime>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: 'Năm trước',
+                    onPressed: () => setDialogState(() => tempYear--),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text(
+                    'Năm $tempYear',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Năm sau',
+                    onPressed: () => setDialogState(() => tempYear++),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 280,
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 12,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 2.1,
+                  ),
+                  itemBuilder: (context, index) {
+                    final month = index + 1;
+                    final isSelected =
+                        tempYear == visibleMonth.year &&
+                        month == visibleMonth.month;
+                    final isCurrentMonth =
+                        tempYear == now.year && month == now.month;
+
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => Navigator.of(dialogContext).pop(
+                        DateTime(tempYear, month),
+                      ),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary
+                              : scheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.45,
+                                ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: isCurrentMonth && !isSelected
+                              ? Border.all(color: AppColors.primary, width: 1.2)
+                              : null,
+                        ),
+                        child: Text(
+                          'Tháng $month',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: isSelected || isCurrentMonth
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: isSelected ? Colors.white : scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(
+                    DateTime(now.year, now.month),
+                  ),
+                  child: const Text('Hôm nay'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Đóng'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (picked == null || !mounted) return;
+    setState(() {
+      visibleMonth = picked;
+      if (picked.year == now.year && picked.month == now.month) {
+        selectedDate = DateTime(now.year, now.month, now.day);
+      } else {
+        selectedDate = DateTime(picked.year, picked.month, 1);
+      }
+    });
+  }
+
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _transactionsOn(
     DateTime date,
     List<QueryDocumentSnapshot<Map<String, dynamic>>> transactions,
@@ -445,12 +567,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 icon: const Icon(Icons.chevron_left, size: 28),
               ),
 
-              Text(
-                'Tháng ${visibleMonth.month}/${visibleMonth.year}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: scheme.onSurface,
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: _pickMonthYear,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Tháng ${visibleMonth.month}/${visibleMonth.year}',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: scheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
