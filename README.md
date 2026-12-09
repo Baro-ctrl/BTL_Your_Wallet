@@ -43,7 +43,11 @@
 
 | Trang chủ (Light Mode) | Trang chủ (Dark Mode) | Lịch chi tiêu | Thống kê chi tiêu | Ngân sách &amp; Tài chính |
 | :--------------------: | :-------------------: | :-----------: | :---------------: | :-----------------------: |
-| <img src="docs/screenshots/Lightmode.png" alt="Trang chủ Light Mode" width="180" /> | <img src="docs/screenshots/Darkmode.png" alt="Trang chủ Dark Mode" width="180" /> | <img src="docs/screenshots/Schedule.png" alt="Lịch chi tiêu" width="180" /> | <img src="docs/screenshots/Static.png" alt="Thống kê chi tiêu" width="180" /> | <img src="docs/screenshots/Finance.png" alt="Ngân sách và Tài chính" width="180" /> |
+| <img src="docs/screenshots/Lightmode.png" alt="Trang chủ Light Mode" width="180" /> | <img src="docs/screenshots/Darkmode.png" alt="Trang chủ Dark Mode" width="180" /> | <img src="docs/screenshots/Schedule-light.png" alt="Lịch chi tiêu" width="180" /> | <img src="docs/screenshots/Static-light.png" alt="Thống kê chi tiêu" width="180" /> | <img src="docs/screenshots/Finance-light.png" alt="Ngân sách và Tài chính" width="180" /> |
+
+| Thêm giao dịch (AI OCR) | Quản lý ví | Tổng kết tháng | Thông báo | Hồ sơ cá nhân |
+| :---------------------: | :--------: | :------------: | :-------: | :-----------: |
+| <img src="docs/screenshots/Add-light.png" alt="Thêm giao dịch AI OCR" width="180" /> | <img src="docs/screenshots/Wallet-light.png" alt="Quản lý ví" width="180" /> | <img src="docs/screenshots/Summary-light.png" alt="Tổng kết tháng" width="180" /> | <img src="docs/screenshots/Noti-light.png" alt="Thông báo" width="180" /> | <img src="docs/screenshots/User-light.png" alt="Hồ sơ cá nhân" width="180" /> |
 
 ---
 
@@ -243,11 +247,11 @@ dart run flutter_launcher_icons
 
 ## Thành viên thực hiện
 
-| Thành viên     | Nhánh phát triển | Module phụ trách chính                                                                                            |
-| :------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------- |
-| **Bùi Châu Gia Bảo**    | `Gia-Bao`        | Đặt ngân sách, Tổng kết tháng, Thông báo cục bộ (cảnh báo 90% &amp; nhắc nhở hằng ngày), Tích hợp &amp; giao diện |
+| Thành viên           | Nhánh phát triển | Module phụ trách chính                                                                                            |
+| :------------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------- |
+| **Bùi Châu Gia Bảo** | `Gia-Bao`        | Đặt ngân sách, Tổng kết tháng, Thông báo cục bộ (cảnh báo 90% &amp; nhắc nhở hằng ngày), Tích hợp &amp; giao diện |
 | **Huỳnh Minh Thông** | `Minh-Thong`     | Trang chủ, Quản lý ví, Lịch chi tiêu, Lịch sử giao dịch, Thêm giao dịch &amp; đồng bộ ảnh khoảnh khắc             |
-| **Nguyễn Tấn Đạt**    | `Tan-Dat`        | Xác thực tài khoản (Email/Google/Phone OTP), Đổi/Quên mật khẩu, Dark Mode &amp; Điều hướng                        |
+| **Nguyễn Tấn Đạt**   | `Tan-Dat`        | Xác thực tài khoản (Email/Google/Phone OTP), Đổi/Quên mật khẩu, Dark Mode &amp; Điều hướng                        |
 
 ---
 
