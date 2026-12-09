@@ -41,13 +41,25 @@
 
 ## Ảnh chụp màn hình
 
-| Trang chủ (Light Mode) | Trang chủ (Dark Mode) | Lịch chi tiêu | Thống kê chi tiêu | Ngân sách &amp; Tài chính |
-| :--------------------: | :-------------------: | :-----------: | :---------------: | :-----------------------: |
-| <img src="docs/screenshots/Lightmode.png" alt="Trang chủ Light Mode" width="180" /> | <img src="docs/screenshots/Darkmode.png" alt="Trang chủ Dark Mode" width="180" /> | <img src="docs/screenshots/Schedule-light.png" alt="Lịch chi tiêu" width="180" /> | <img src="docs/screenshots/Static-light.png" alt="Thống kê chi tiêu" width="180" /> | <img src="docs/screenshots/Finance-light.png" alt="Ngân sách và Tài chính" width="180" /> |
+### Chế độ Sáng (Light Mode)
 
-| Thêm giao dịch (AI OCR) | Quản lý ví | Tổng kết tháng | Thông báo | Hồ sơ cá nhân |
-| :---------------------: | :--------: | :------------: | :-------: | :-----------: |
-| <img src="docs/screenshots/Add-light.png" alt="Thêm giao dịch AI OCR" width="180" /> | <img src="docs/screenshots/Wallet-light.png" alt="Quản lý ví" width="180" /> | <img src="docs/screenshots/Summary-light.png" alt="Tổng kết tháng" width="180" /> | <img src="docs/screenshots/Noti-light.png" alt="Thông báo" width="180" /> | <img src="docs/screenshots/User-light.png" alt="Hồ sơ cá nhân" width="180" /> |
+| Trang chủ | Thêm giao dịch (AI OCR) | Lịch chi tiêu | Thống kê chi tiêu | Ngân sách &amp; Tài chính |
+| :-------: | :---------------------: | :-----------: | :---------------: | :-----------------------: |
+| <img src="docs/screenshots/Lightmode.png" alt="Trang chủ Light Mode" width="180" /> | <img src="docs/screenshots/Add-light.png" alt="Thêm giao dịch Light Mode" width="180" /> | <img src="docs/screenshots/Schedule-light.png" alt="Lịch chi tiêu Light Mode" width="180" /> | <img src="docs/screenshots/Static-light.png" alt="Thống kê Light Mode" width="180" /> | <img src="docs/screenshots/Finance-light.png" alt="Ngân sách Light Mode" width="180" /> |
+
+| Quản lý ví | Lịch sử giao dịch | Tổng kết tháng | Thông báo | Hồ sơ cá nhân |
+| :--------: | :---------------: | :------------: | :-------: | :-----------: |
+| <img src="docs/screenshots/Wallet-light.png" alt="Quản lý ví Light Mode" width="180" /> | <img src="docs/screenshots/History-pay-light.png" alt="Lịch sử giao dịch Light Mode" width="180" /> | <img src="docs/screenshots/Summary-light.png" alt="Tổng kết tháng Light Mode" width="180" /> | <img src="docs/screenshots/Noti-light.png" alt="Thông báo Light Mode" width="180" /> | <img src="docs/screenshots/User-light.png" alt="Hồ sơ cá nhân Light Mode" width="180" /> |
+
+### Chế độ Tối (Dark Mode)
+
+| Trang chủ | Thêm giao dịch (AI OCR) | Lịch chi tiêu | Thống kê chi tiêu | Ngân sách &amp; Tài chính |
+| :-------: | :---------------------: | :-----------: | :---------------: | :-----------------------: |
+| <img src="docs/screenshots/Darkmode.png" alt="Trang chủ Dark Mode" width="180" /> | <img src="docs/screenshots/Add-dark.png" alt="Thêm giao dịch Dark Mode" width="180" /> | <img src="docs/screenshots/Schedule-dark.png" alt="Lịch chi tiêu Dark Mode" width="180" /> | <img src="docs/screenshots/Static-dark.png" alt="Thống kê Dark Mode" width="180" /> | <img src="docs/screenshots/Finance-dark.png" alt="Ngân sách Dark Mode" width="180" /> |
+
+| Quản lý ví | Lịch sử giao dịch | Tổng kết tháng | Thông báo | Hồ sơ cá nhân |
+| :--------: | :---------------: | :------------: | :-------: | :-----------: |
+| <img src="docs/screenshots/Wallet-dark.png" alt="Quản lý ví Dark Mode" width="180" /> | <img src="docs/screenshots/History-pay-dark.png" alt="Lịch sử giao dịch Dark Mode" width="180" /> | <img src="docs/screenshots/Summary-dark.png" alt="Tổng kết tháng Dark Mode" width="180" /> | <img src="docs/screenshots/Noti-dark.png" alt="Thông báo Dark Mode" width="180" /> | <img src="docs/screenshots/User-dark.png" alt="Hồ sơ cá nhân Dark Mode" width="180" /> |
 
 ---
 
